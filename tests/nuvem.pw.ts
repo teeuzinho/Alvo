@@ -36,6 +36,17 @@ test('do primeiro acesso à saída da equipe', async ({ browser }) => {
   await tab(ana, 'Início'); const row = ana.locator('.row', { hasText: 'Convite dos visitantes' }); await expect(row).toBeVisible(); await row.locator('.step').click();
   await expect(bia.locator('.row', { hasText: 'Convite dos visitantes' })).toContainText('Fazendo'); await shot(bia, '08-ao-vivo');
 
+  // Arquivos: a ponte de mentira recebe pelo caminho reserva, porque o envio direto é barrado aqui de propósito.
+  const store: { id: string; name: string; mime: string; size: number; at: string; by: string; mine: boolean }[] = []; let got = 0, open = { name: '', mime: '', size: 0 };
+  for (const p of [ana, bia]) {
+    await p.route('https://drive.google.com/thumbnail**', r => r.abort()); await p.route('https://www.googleapis.com/**', r => r.abort());
+    await p.route('https://ponte.exemplo/exec', async r => { const q = JSON.parse(r.request().postData()!); expect(q.token.length).toBeGreaterThan(20); let out: object = {}; if (q.op === 'list') out = { folder: 'https://drive.google.com/drive/folders/x', files: store }; if (q.op === 'start') { open = { name: q.name, mime: q.mime, size: q.size }; got = 0; out = { session: 'https://www.googleapis.com/upload/x' }; } if (q.op === 'where') out = { next: got }; if (q.op === 'part') { got += Buffer.from(q.data, 'base64').length; if (got >= open.size) { const f = { id: `arquivo${store.length}`, ...open, at: '', by: 'Bia', mine: true }; store.unshift(f); out = { file: f }; } else out = { next: got }; } await r.fulfill({ json: out, headers: { 'Access-Control-Allow-Origin': '*' } }); });
+  }
+  await bia.locator('.row', { hasText: 'Convite dos visitantes' }).locator('.main').click(); await bia.locator('dialog input[type=file]').first().setInputFiles({ name: 'ideia do reel.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(5 * 1024 * 1024 + 7, 1) });
+  await expect(bia.locator('.ref', { hasText: 'ideia do reel.mp4' })).toBeVisible({ timeout: 30000 }); expect(got).toBe(5 * 1024 * 1024 + 7); await healthy(bia); await bia.getByRole('button', { name: 'Fechar' }).click();
+  await row.locator('.main').click(); await expect(ana.locator('.ref', { hasText: 'ideia do reel.mp4' })).toBeVisible(); await ana.getByRole('button', { name: 'Fechar' }).click();
+  await ana.locator('.poster').first().click(); await ana.getByRole('button', { name: 'Arquivos' }).click(); await expect(ana.locator('.file')).toHaveCount(1); await healthy(ana); await ana.locator('input[type=file]').setInputFiles([{ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('a') }, { name: 'fonte.otf', mimeType: '', buffer: Buffer.from('b') }]); await expect(ana.locator('.file')).toHaveCount(3); await ana.getByRole('button', { name: 'Voltar' }).click();
+
   await tab(ana, 'Você'); await ana.locator('.who', { hasText: 'Bia' }).click(); await ana.getByLabel('Função habitual').selectOption('acompanha'); await expect(bia.getByRole('button', { name: 'Pedir uma demanda' })).toHaveCount(0);
   await ana.getByRole('button', { name: 'Tirar da equipe' }).click(); await ana.getByRole('button', { name: 'Toque de novo para apagar' }).click(); await expect(bia.getByRole('heading', { name: 'Falta o convite' })).toBeVisible();
   await ana.getByRole('button', { name: 'Sair da conta' }).click(); await expect(ana.getByRole('button', { name: 'Entrar com o Google' })).toBeVisible({ timeout: 20000 });

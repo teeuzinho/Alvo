@@ -24,3 +24,5 @@ O nome do app fica em `src/domain/brand.ts`.
 
 `firestore.rules` é copiado à mão no console do Firebase. O código de dono de verdade nunca entra no repositório.
 Dependência `firebase`: login, banco ao vivo e funcionamento sem internet; refazer isso à mão seria maior e menos seguro.
+
+**Arquivos no Drive:** `ponte/Code.gs` roda no Google Apps Script da conta dona da pasta e só atende quem o Firebase confirma ser da equipe. O endereço publicado fica em `src/data/drive.ts`. Mudou o script? Colar de novo e publicar como nova versão da mesma implantação.

@@ -2,7 +2,7 @@
 
 1. **Telas** (feita): cartaz, agenda, demandas, aprovação por evento, painel, abertura e convite por link.
 2. **Login e dados** (feita): conta Google, convites de uso único e dados compartilhados.
-3. **Arquivos do Drive** dentro de cada evento (próxima).
+3. **Arquivos do Drive** (código pronto; falta publicar a ponte e colar o endereço): uma pasta por evento, envio pelo app e referências em vídeo ou foto.
 4. **Avisos no celular**: só para quem produz e quem pede demandas.
 
 ## Convite

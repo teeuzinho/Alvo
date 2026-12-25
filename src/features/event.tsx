@@ -8,6 +8,8 @@ import { summarize } from '../domain/summary';
 import { can, releaseStuck, ROLE_LABEL, roleIn } from '../domain/workflow';
 import { palette, readCover } from '../ui/cover';
 import { Avatar, Danger, Icon, Segmented, Sheet, Toggle, toast } from '../ui/kit';
+import { driveOn } from '../data/drive';
+import { EventFilesPanel } from '../ui/files';
 import { EventFolder } from '../ui/glass';
 import { Rise } from '../ui/rise';
 import { CountUp, StatusBar } from '../ui/motion';
@@ -63,7 +65,7 @@ export function EventPage({ event, onBack, onEdit }: { event: EventItem; onBack:
       <div className="tabin" key={tab}>
         {tab === 'resumo' && <Overview event={event} onAll={() => setTab('demandas')} onTeam={() => setTeam(true)} />}
         {tab === 'demandas' && <>{(me.admin || roleIn(me, event) === 'produz') && <button type="button" className="btn" onClick={() => setCount(true)}>Personalizar a contagem</button>}{list.length ? <DemandGroups list={list} showEvent={false} /> : <p className="none">Nenhuma demanda neste evento ainda.</p>}{can.createDemand(me, event) && <button type="button" className="btn solid" style={{ marginTop: 22 }} onClick={() => newDemand(event.id)}><Icon name="plus" />Nova demanda</button>}</>}
-        {tab === 'arquivos' && <><Palette event={event} /><div className="glass soon drive"><EventFolder event={event} mode="op" /><h2>Pasta do Drive</h2><p>Logo, fontes, fotos e modelos deste evento vão aparecer aqui. A ligação com o Google Drive entra na próxima etapa.</p></div></>}
+        {tab === 'arquivos' && <>{driveOn && <EventFilesPanel event={event.id} canSend={can.createDemand(me, event)} />}{driveOn && <div style={{ height: 18 }} />}<Palette event={event} />{!driveOn && <div className="glass soon drive"><EventFolder event={event} mode="op" /><h2>Pasta do Drive</h2><p>Logo, fontes, fotos e modelos deste evento vão aparecer aqui. No site da equipe, os arquivos ficam no Google Drive.</p></div>}</>}
       </div>
       {count && <CountdownSheet event={event} onClose={() => setCount(false)} />}
       {team && <TeamSheet event={event} onClose={() => setTeam(false)} />}

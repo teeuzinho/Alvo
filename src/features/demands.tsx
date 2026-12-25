@@ -4,8 +4,10 @@ import { actions, newId, useData } from '../data/store';
 import { daysUntil, hour, isIso, relativeDay } from '../domain/dates';
 import type { Demand, Kind, Status } from '../domain/types';
 import { can, dueDate, flow, isLate, isReady, KIND_LABEL, STATUS_LABEL, upcoming } from '../domain/workflow';
-import { cleanLink } from '../domain/refs';
+import { driveOn, fileLink } from '../data/drive';
+import { cleanLink, fits } from '../domain/refs';
 import { Danger, Sheet, toast } from '../ui/kit';
+import { SendButton } from '../ui/files';
 import { Refs } from '../ui/refs';
 
 export function useStatus(d: Demand) {
@@ -70,6 +72,7 @@ function DemandDetail({ d, onClose }: { d: Demand; onClose: () => void }) {
       </div>
       {d.note && <p style={{ marginBottom: 14, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{d.note}</p>}
       {(d.refs?.length || work || d.askedBy === me.id) ? <><p className="lb">Referências</p><Refs refs={d.refs ?? []} art={d.link} onChange={work || d.askedBy === me.id ? refs => { const { refs: _r, ...rest } = d; if (!actions.saveDemand({ ...rest, ...(refs.length ? { refs } : {}) })) toast('Não coube na memória do aparelho'); } : undefined} /></> : null}
+      {driveOn && can.createDemand(me, event) && (work || d.askedBy === me.id) && <div className="stack" style={{ marginBottom: 14 }}><SendButton event={event.id} text="Enviar foto ou vídeo de referência" many onSent={f => { const l = fileLink(f); actions.editDemand(d.id, x => (fits(x.link, [...(x.refs ?? []), l]) ? { ...x, refs: [...(x.refs ?? []), l] } : x)); }} />{work && <SendButton event={event.id} text={d.link ? 'Trocar a arte pronta' : 'Enviar a arte pronta'} solid={!d.link} onSent={f => { actions.editDemand(d.id, x => ({ ...x, link: fileLink(f) })); }} />}</div>}
       <div className="stack">{d.link.startsWith('https://') && <a className="btn solid" style={{ textDecoration: 'none' }} href={d.link} target="_blank" rel="noopener noreferrer">Abrir a arte</a>}{(work || d.askedBy === me.id) && <button type="button" className="btn" onClick={() => setEdit(true)}>Editar</button>}</div>
     </Sheet>
   );

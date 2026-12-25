@@ -36,6 +36,8 @@ export const actions = {
   saveInvite: (p: Person) => commit({ ...data, invites: upsert(data.invites, p) }),
   removeInvite: (id: string) => commit({ ...data, invites: data.invites.filter(p => p.id !== id) }),
   saveDemand: (d: Demand) => commit({ ...data, demands: upsert(data.demands, d) }),
+  /** Muda a versão mais nova da demanda: serve para o que termina depois, como um envio. */
+  editDemand: (id: string, change: (d: Demand) => Demand) => commit({ ...data, demands: data.demands.map(d => (d.id === id ? change(d) : d)) }),
   removeDemand: (id: string) => commit({ ...data, demands: data.demands.filter(d => d.id !== id) }),
   saveEvent: (e: EventItem, change: (d: Demand[]) => Demand[] = d => d) => commit({ ...data, events: upsert(data.events, e), demands: change(data.demands) }),
   removeEvent: (id: string) => commit({ ...data, events: data.events.filter(e => e.id !== id), demands: data.demands.filter(d => d.eventId !== id) }),

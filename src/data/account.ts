@@ -12,6 +12,8 @@ export type Pass = { name: string } | 'usado' | 'venceu' | 'invalido';
 export interface Door {
   signIn(): Promise<void>;
   signOut(): Promise<void>;
+  /** Credencial curta da pessoa, para a ponte do Drive conferir quem é. */
+  token(): Promise<string | undefined>;
   look(code: string): Promise<Pass>;
   join(name: string, code: string, owner: boolean): Promise<void>;
 }

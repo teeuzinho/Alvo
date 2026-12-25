@@ -81,6 +81,7 @@ export function startCloud(onFail: (text: string) => void) {
       await signInWithPopup(auth, google);
     },
     async signOut() { stopMe?.(); leave(); await signOut(auth); if (EMULATOR === null) { await terminate(db); await clearIndexedDbPersistence(db).catch(() => {}); } location.replace(location.pathname + location.search); },
+    async token() { return auth.currentUser?.getIdToken(); },
     async look(code) {
       const s = await getDocFromServer(doc(db, 'invites', code));
       if (!s.exists()) return 'invalido';
