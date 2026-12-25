@@ -6,7 +6,7 @@ import { sample } from './sample';
 /** Quem guarda as mudanças: o aparelho no exemplo, o Firebase no site publicado. As telas não sabem a diferença. */
 export interface Backend { save(was: AppData, now: AppData): boolean }
 
-const KEY = 'daybreak-2', EMPTY: AppData = { people: [], invites: [], events: [], demands: [] };
+const KEY = 'daybreak-3', EMPTY: AppData = { people: [], invites: [], events: [], demands: [] };
 function load(): AppData {
   if (CLOUD) return EMPTY;
   try { const saved = localStorage.getItem(KEY); if (saved) return JSON.parse(saved) as AppData; } catch { /* sem armazenamento: segue com o exemplo */ }

@@ -25,3 +25,21 @@ export function buildDemands(event: EventItem, pattern: Pattern, today: string, 
 /** Mudou o dia do evento: tudo que veio de padrão e ainda não saiu muda junto. */
 export const moveWithEvent = (demands: Demand[], eventId: string, newDate: string): Demand[] =>
   demands.map(d => (d.eventId === eventId && d.offset !== undefined && d.status !== 'postado' ? { ...d, date: addDays(newDate, -d.offset) } : d));
+
+/** Contagem personalizada: dias escolhidos, textos próprios e hora dos posts. */
+export interface Plan { days: number[]; titles: Record<number, string>; time: string }
+export const custom = (p: Plan): Pattern => ({ id: 'minha', name: 'Personalizada', items: [...new Set(p.days)].sort((a, b) => b - a).map(offset => ({ offset, title: p.titles[offset]?.trim() || countdownTitle(offset) })) });
+
+/** Ajusta a contagem de um evento que já existe. O que já começou nunca é apagado nem renomeado. */
+export function applyCountdown(demands: Demand[], event: EventItem, plan: Plan, today: string, me: string, newId: () => string): Demand[] {
+  const want = new Map(custom(plan).items.map(i => [i.offset, i.title])), have = new Set<number>();
+  const kept = demands.flatMap(d => {
+    if (d.eventId !== event.id || d.offset === undefined) return [d];
+    if (d.status !== 'fazer') { have.add(d.offset); return [d]; }
+    const title = want.get(d.offset);
+    if (!title || have.has(d.offset)) return [];
+    have.add(d.offset); return [title === d.title && plan.time === d.time ? d : { ...d, title, time: plan.time }];
+  });
+  const fresh = { ...custom(plan), items: custom(plan).items.filter(i => !have.has(i.offset)) };
+  return [...kept, ...buildDemands(event, fresh, today, { ownerId: me, askedBy: me }, plan.time, newId)];
+}

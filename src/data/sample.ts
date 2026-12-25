@@ -38,7 +38,7 @@ export function sample(now = new Date()): AppData {
     return list.map((d, i) => ({ ...d, status: progress[e.id]?.[i] ?? d.status }));
   });
   demands.push(
-    { id: id(), eventId: 'virada', title: 'Carrossel do que levar', kind: 'carrossel', date: addDays(today, 3), time: '12:00', status: 'fazer', ownerId: 'otavio', askedBy: 'livia', note: 'Cinco telas: roupa branca, família, água, Bíblia e convidado.', link: '' },
+    { id: id(), eventId: 'virada', title: 'Carrossel do que levar', kind: 'carrossel', date: addDays(today, 3), time: '12:00', status: 'fazer', ownerId: 'otavio', askedBy: 'livia', note: 'Cinco telas: roupa branca, família, água, Bíblia e convidado.', link: '', refs: ['https://www.instagram.com/reel/exemplo/', 'https://www.youtube.com/watch?v=exemplo'] },
     { id: id(), eventId: 'congresso', title: 'Fotos do último congresso', kind: 'foto', date: addDays(today, 6), time: '18:00', status: 'fazendo', ownerId: 'otavio', askedBy: 'caio', note: '', link: '' },
   );
   return { people, invites: [], events, demands };

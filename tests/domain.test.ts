@@ -1,8 +1,9 @@
 import { diff } from '../src/data/diff';
 import { codeLink, inviteCode, inviteLink, readCode, readInvite } from '../src/domain/invite';
+import { cleanLink, describe as about, packLinks, unpackLinks } from '../src/domain/refs';
 import { describe, expect, it } from 'vitest';
-import { addDays, countdown, hour, isIso, relativeDay } from '../src/domain/dates';
-import { buildDemands, moveWithEvent, PATTERNS } from '../src/domain/patterns';
+import { addDays, countdown, hour, isIso, monthDays, relativeDay } from '../src/domain/dates';
+import { applyCountdown, buildDemands, moveWithEvent, PATTERNS } from '../src/domain/patterns';
 import type { Demand, EventItem, Person } from '../src/domain/types';
 import { requiredPace, summarize } from '../src/domain/summary';
 import { can, dueDate, flow, isLate, releaseStuck } from '../src/domain/workflow';
@@ -122,3 +123,21 @@ describe('gravações no banco', () => {
     expect(readCode(new URL(codeLink(a, 'https://x.io/#velho')).hash)).toEqual({ code: a, owner: false }); expect(readCode('#dono=' + a)?.owner).toBe(true); expect(readCode('#convite=curto')).toBeNull();
   });
 });
+
+describe('contagem personalizada', () => {
+  const plan = { days: [12, 5, 0], titles: { 5: ' Falta pouco ', 0: '' }, time: '12:30' };
+  it('cria, renomeia e apaga só o que não começou', () => {
+    const d = make(); d[0]!.status = 'pronto'; const extra = one({ id: 'solto', offset: undefined }), r = applyCountdown([...d, extra], ev, plan, today, 's', () => `n${n++}`);
+    expect(r.map(x => [x.offset, x.title, x.time])).toEqual([[25, 'Faltam 25 dias', '19:00'], [5, 'Falta pouco', '12:30'], [0, 'É hoje', '12:30'], [undefined, extra.title, '19:00'], [12, 'Faltam 12 dias', '12:30']]);
+    expect(applyCountdown(r, ev, plan, today, 's', () => 'x')).toEqual(r);
+  });
+});
+describe('referências', () => {
+  it('aproveita o link no meio do texto e recusa o resto', () => {
+    expect(cleanLink('Olha isso! https://www.instagram.com/reel/AbC/?igsh=xyz')).toBe('https://www.instagram.com/reel/AbC/'); expect(cleanLink('youtu.be/abc?si=1&t=9')).toBe('https://youtu.be/abc?t=9'); expect(cleanLink('http://site.com/a')).toBe('https://site.com/a');
+    for (const x of ['javascript:alert(1)', 'oi tudo bem', '', 'https://a@b.com/x', 'data:text/html,x']) expect(cleanLink(x)).toBeNull();
+    expect([about('https://www.instagram.com/p/x/').detail, about('https://evilinstagram.com/').name]).toEqual(['Post', 'evilinstagram.com']);
+  });
+  it('vai e volta do banco sem perder nada', () => { for (const [a, r] of [['', ['https://a.com/']], ['https://arte.com/x', ['https://a.com/', 'https://b.com/']]] as const) expect(unpackLinks(packLinks(a, [...r]))).toEqual({ link: a, refs: r }); expect(unpackLinks(packLinks('https://a.com/'))).toEqual({ link: 'https://a.com/' }); expect(unpackLinks('')).toEqual({ link: '' }); });
+});
+describe('calendário', () => { it('fecha semanas de domingo a sábado', () => { const d = monthDays('2027-02'); expect([d.length, d[0], d.at(-1)]).toEqual([35, '2027-01-31', '2027-03-06']); expect(monthDays('2026-02')).toHaveLength(28); }); });

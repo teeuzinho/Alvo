@@ -34,3 +34,9 @@ export function relativeDay(iso: string, today: string): string {
   if (n === -1) return 'ontem';
   return n > 1 && n < 7 ? parse(iso).toLocaleDateString('pt-BR', { weekday: 'long' }) : dayMonth(iso);
 }
+
+/** Semanas completas do mês, começando no domingo. */
+export function monthDays(month: string): string[] {
+  const first = `${month}-01`, start = addDays(first, -parse(first).getDay()), last = parse(first); last.setMonth(last.getMonth() + 1, 0);
+  return Array.from({ length: Math.ceil((parse(first).getDay() + last.getDate()) / 7) * 7 }, (_, i) => addDays(start, i));
+}

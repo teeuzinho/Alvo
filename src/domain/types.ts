@@ -40,7 +40,10 @@ export interface Demand {
   ownerId: string;
   askedBy: string;
   note: string;
+  /** Link da arte pronta. */
   link: string;
+  /** Links de inspiração: vídeos, posts, pastas. */
+  refs?: string[];
   /** Dias antes do evento, quando veio de um padrão. Acompanha mudanças de data. */
   offset?: number;
   /** Último pedido de ajuste de quem aprova. */

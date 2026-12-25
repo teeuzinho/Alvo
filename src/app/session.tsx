@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { toIso } from '../domain/dates';
 import type { Demand, Person } from '../domain/types';
 
-export interface Session { me: Person; today: string; openEvent: (id: string, art?: HTMLElement | null) => void; openDemand: (d: Demand) => void; newDemand: (eventId?: string) => void }
+export interface Session { me: Person; today: string; openEvent: (id: string, art?: HTMLElement | null) => void; openDemand: (d: Demand) => void; newDemand: (eventId?: string, date?: string) => void }
 export const SessionContext = createContext<Session | null>(null);
 export function useSession(): Session { const s = useContext(SessionContext); if (!s) throw Error('Sessão ausente'); return s; }
 

@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { browserLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, deleteField, doc, getDocFromServer, initializeFirestore, memoryLocalCache, onSnapshot, persistentLocalCache, persistentMultipleTabManager, query, Timestamp, where, writeBatch, clearIndexedDbPersistence, terminate, type Unsubscribe } from 'firebase/firestore';
 import { notifies } from '../domain/invite';
+import { unpackLinks } from '../domain/refs';
 import type { AppData, Demand, EventItem, Person, Role } from '../domain/types';
 import { door, setAccount } from './account';
 import { diff } from './diff';
@@ -54,7 +55,7 @@ export function startCloud(onFail: (text: string) => void) {
     listen('members', docs => ({ people: docs.map(d => { const { name, role, admin: a, notify } = d.data as Person; return { id: d.id, name, role, admin: a, notify }; }).sort((a, b) => Number(b.admin) - Number(a.admin) || a.name.localeCompare(b.name)) }));
     listen('events', docs => { events = docs.map(d => ({ ...(d.data as Bare), id: d.id })); return merge(); });
     listen('covers', docs => { covers = new Map(docs.map(d => [d.id, d.data as { cover: string; soft: string }])); return merge(); });
-    listen('demands', docs => ({ demands: docs.map(d => ({ ...(d.data as Demand), id: d.id })) }));
+    listen('demands', docs => ({ demands: docs.map(d => ({ ...(d.data as Demand), ...unpackLinks((d.data as Demand).link), id: d.id })) }));
   }
   function watchInvites(on: boolean) {
     if (on === admin) return; admin = on; stopInvites?.(); stopInvites = null;

@@ -1,3 +1,4 @@
+import { packLinks } from '../domain/refs';
 import type { AppData, EventItem } from '../domain/types';
 
 export type Op =
@@ -30,6 +31,6 @@ export function diff(was: AppData, now: AppData): Op[] {
     ...compare('invites', was.invites, now.invites, p => ({ name: p.name, role: p.role })),
     ...compare('events', was.events, now.events, ({ id: _, cover: _c, soft: _s, ...e }) => e),
     ...compare('covers', was.events, now.events, art),
-    ...compare('demands', was.demands, now.demands, ({ id: _, ...d }) => d),
+    ...compare('demands', was.demands, now.demands, ({ id: _, refs, ...d }) => ({ ...d, link: packLinks(d.link, refs) })),
   ];
 }

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useSession } from '../app/session';
 import { actions, newId, useData } from '../data/store';
 import { countdown, hour, isIso, longDate } from '../domain/dates';
-import { buildDemands, moveWithEvent, PATTERNS, usableItems } from '../domain/patterns';
+import { buildDemands, custom, moveWithEvent, PATTERNS, usableItems, type Plan } from '../domain/patterns';
 import type { EventItem, Role } from '../domain/types';
 import { summarize } from '../domain/summary';
 import { can, releaseStuck, ROLE_LABEL, roleIn } from '../domain/workflow';
@@ -12,6 +12,7 @@ import { EventFolder } from '../ui/glass';
 import { Rise } from '../ui/rise';
 import { CountUp, StatusBar } from '../ui/motion';
 import { DemandGroups } from './agenda';
+import { CountdownPicker, CountdownSheet, readMine, saveMine } from './countdown';
 import { ApprovalCard, DemandRow } from './demands';
 
 function Palette({ event }: { event: EventItem }) {
@@ -52,7 +53,7 @@ function Overview({ event, onAll, onTeam }: { event: EventItem; onAll: () => voi
 }
 
 export function EventPage({ event, onBack, onEdit }: { event: EventItem; onBack: () => void; onEdit: () => void }) {
-  const { me, newDemand } = useSession(), { demands } = useData(), [tab, setTab] = useState<'resumo' | 'demandas' | 'arquivos'>('resumo'), [team, setTeam] = useState(false);
+  const { me, newDemand } = useSession(), { demands } = useData(), [tab, setTab] = useState<'resumo' | 'demandas' | 'arquivos'>('resumo'), [team, setTeam] = useState(false), [count, setCount] = useState(false);
   const list = demands.filter(d => d.eventId === event.id);
   return (
     <main className="page">
@@ -61,9 +62,10 @@ export function EventPage({ event, onBack, onEdit }: { event: EventItem; onBack:
       <Segmented label="Partes do evento" value={tab} onChange={setTab} options={[{ id: 'resumo', text: 'Resumo' }, { id: 'demandas', text: 'Demandas' }, { id: 'arquivos', text: 'Arquivos' }]} />
       <div className="tabin" key={tab}>
         {tab === 'resumo' && <Overview event={event} onAll={() => setTab('demandas')} onTeam={() => setTeam(true)} />}
-        {tab === 'demandas' && <>{list.length ? <DemandGroups list={list} showEvent={false} /> : <p className="none">Nenhuma demanda neste evento ainda.</p>}{can.createDemand(me, event) && <button type="button" className="btn solid" style={{ marginTop: 22 }} onClick={() => newDemand(event.id)}><Icon name="plus" />Nova demanda</button>}</>}
+        {tab === 'demandas' && <>{(me.admin || roleIn(me, event) === 'produz') && <button type="button" className="btn" onClick={() => setCount(true)}>Personalizar a contagem</button>}{list.length ? <DemandGroups list={list} showEvent={false} /> : <p className="none">Nenhuma demanda neste evento ainda.</p>}{can.createDemand(me, event) && <button type="button" className="btn solid" style={{ marginTop: 22 }} onClick={() => newDemand(event.id)}><Icon name="plus" />Nova demanda</button>}</>}
         {tab === 'arquivos' && <><Palette event={event} /><div className="glass soon drive"><EventFolder event={event} mode="op" /><h2>Pasta do Drive</h2><p>Logo, fontes, fotos e modelos deste evento vão aparecer aqui. A ligação com o Google Drive entra na próxima etapa.</p></div></>}
       </div>
+      {count && <CountdownSheet event={event} onClose={() => setCount(false)} />}
       {team && <TeamSheet event={event} onClose={() => setTeam(false)} />}
     </main>
   );
@@ -72,14 +74,15 @@ export function EventPage({ event, onBack, onEdit }: { event: EventItem; onBack:
 const field = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 export function EventForm({ event, onClose, onSaved, onRemoved }: { event?: EventItem; onClose: () => void; onSaved: (id: string) => void; onRemoved: () => void }) {
   const { me, today } = useSession(), { people } = useData(), leaders = people.filter(p => p.role === 'acompanha');
-  const [art, setArt] = useState(event ? { cover: event.cover, soft: event.soft } : null), [busy, setBusy] = useState(false), [date, setDate] = useState(event?.date ?? ''), [pat, setPat] = useState('completa'), [roles, setRoles] = useState<EventItem['roles']>(event?.roles ?? {});
-  const pattern = PATTERNS.find(p => p.id === pat)!, items = isIso(date) ? usableItems(pattern, date, today) : pattern.items;
+  const [art, setArt] = useState(event ? { cover: event.cover, soft: event.soft } : null), [busy, setBusy] = useState(false), [date, setDate] = useState(event?.date ?? ''), [plan, setPlan] = useState<Plan>({ days: PATTERNS[0]!.items.map(i => i.offset), titles: {}, time: '19:00' }), [mine] = useState(readMine), [open, setOpen] = useState(false), [roles, setRoles] = useState<EventItem['roles']>(event?.roles ?? {});
+  const pattern = custom(plan), key = (d: number[]) => [...d].sort((a, b) => b - a).join(), presets = [...(mine ? [{ id: 'minha', name: 'Minha contagem', plan: mine }] : []), ...PATTERNS.map(p => ({ id: p.id, name: p.name, plan: { days: p.items.map(i => i.offset), titles: {}, time: plan.time } }))], items = isIso(date) ? usableItems(pattern, date, today) : pattern.items;
   async function pick(file?: File) { if (!file) return; setBusy(true); try { setArt(await readCover(file)); } catch { toast('Não consegui abrir essa foto'); } finally { setBusy(false); } }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const f = new FormData(e.currentTarget), name = field(f, 'name');
     if (!art) return toast('Escolha a capa do evento'); if (!name || !isIso(date)) return toast('Coloque o nome e o dia');
     const next: EventItem = { id: event?.id ?? newId(), name, date, time: field(f, 'time') || '19:00', place: field(f, 'place'), ...art, lead: Number(field(f, 'lead')), roles };
-    const ok = actions.saveEvent(next, ds => releaseStuck(event ? (event.date === date ? ds : moveWithEvent(ds, next.id, date)) : [...ds, ...buildDemands(next, pattern, today, { ownerId: me.id, askedBy: me.id }, '19:00', newId)], next, people));
+    const ok = actions.saveEvent(next, ds => releaseStuck(event ? (event.date === date ? ds : moveWithEvent(ds, next.id, date)) : [...ds, ...buildDemands(next, pattern, today, { ownerId: me.id, askedBy: me.id }, plan.time, newId)], next, people));
+    if (!event && plan.days.length && (Object.keys(plan.titles).length || !PATTERNS.some(p => key(p.items.map(i => i.offset)) === key(plan.days)))) saveMine(plan);
     toast(ok ? (event ? 'Evento salvo' : 'Evento em cartaz') : 'A capa não coube na memória do aparelho'); onSaved(next.id);
   }
   return (
@@ -89,7 +92,7 @@ export function EventForm({ event, onClose, onSaved, onRemoved }: { event?: Even
         <label className="f">Nome do evento<input name="name" maxLength={40} defaultValue={event?.name} placeholder="Congresso de jovens" autoComplete="off" /></label>
         <div className="two"><label className="f">Dia<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label><label className="f">Hora<input name="time" type="time" defaultValue={event?.time ?? '19:00'} /></label></div>
         <div className="two"><label className="f">Local<input name="place" maxLength={40} defaultValue={event?.place} placeholder="Templo" autoComplete="off" /></label><label className="f">Arte pronta antes<select name="lead" defaultValue={event?.lead ?? 2}>{[0, 1, 2, 3, 5, 7].map(n => <option key={n} value={n}>{n === 0 ? 'No dia' : n === 1 ? '1 dia' : `${n} dias`}</option>)}</select></label></div>
-        {!event && <><p className="lb">Contagem regressiva</p><div className="chips">{PATTERNS.map(p => <button type="button" key={p.id} aria-pressed={p.id === pat} onClick={() => setPat(p.id)}>{p.name}</button>)}</div><p className="lb" style={{ marginBottom: 14 }}>{items.length ? `${items.length} posts: ${items.map(i => i.title.replace(/^Faltam (\d+) dias$/, '$1')).join(', ')}` : pattern.items.length ? 'As datas desse padrão já passaram.' : 'Você cria as demandas depois.'}</p></>}
+        {!event && <><p className="lb">Contagem regressiva</p><div className="chips">{presets.map(p => <button type="button" key={p.id} aria-pressed={key(p.plan.days) === key(plan.days) && JSON.stringify(p.plan.titles) === JSON.stringify(plan.titles)} onClick={() => setPlan(p.plan)}>{p.name}</button>)}</div><p className="lb" style={{ marginBottom: 14 }}>{items.length ? `${items.length} posts: ${items.map(i => i.title.replace(/^Faltam (\d+) dias$/, '$1')).join(', ')}` : pattern.items.length ? 'As datas desse padrão já passaram.' : 'Você cria as demandas depois.'}</p>{open && <CountdownPicker plan={plan} onChange={setPlan} date={date} />}<button type="button" className="btn" style={{ marginBottom: 20 }} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Fechar personalização' : 'Personalizar a contagem'}</button></>}
         {leaders.length > 0 && <div style={{ marginBottom: 12 }}><p className="lb">Aprovação neste evento</p>{leaders.map(p => <Toggle key={p.id} on={(roles[p.id] ?? p.role) === 'aprova'} onChange={v => setRoles(r => { const { [p.id]: _x, ...rest } = r; return v ? { ...rest, [p.id]: 'aprova' } : rest; })}>{p.name} aprova</Toggle>)}</div>}
         <div className="stack"><button className="btn solid" disabled={busy}>{event ? 'Salvar' : 'Colocar em cartaz'}</button>{event && <Danger onConfirm={() => { actions.removeEvent(event.id); onRemoved(); toast('Evento apagado'); }}>Apagar evento e demandas</Danger>}</div>
       </form>

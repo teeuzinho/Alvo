@@ -53,7 +53,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('regras do banco', () => {
     await no(setDoc(doc(dona.db, 'covers', 'x'), { cover: 'https://rastreador.exemplo/a.png', soft: 'data:image/png,' }));
   });
   it('quem pede cria e avança só o que é seu; quem acompanha não mexe', async () => {
-    await setDoc(doc(bia.db, 'demands', 'b1'), demand(bia.uid, bia.uid)); await updateDoc(doc(bia.db, 'demands', 'b1'), { status: 'fazendo' });
+    await setDoc(doc(bia.db, 'demands', 'b1'), { ...demand(bia.uid, bia.uid), link: 'https://- https://www.instagram.com/reel/a/ https://youtu.be/b' }); await updateDoc(doc(bia.db, 'demands', 'b1'), { status: 'fazendo' });
     await setDoc(doc(bia.db, 'demands', 'b2'), demand(bia.uid, dona.uid)); await updateDoc(doc(bia.db, 'demands', 'b2'), { title: 'Arte nova' }); await no(updateDoc(doc(bia.db, 'demands', 'b2'), { status: 'pronto' }));
     await no(updateDoc(doc(bia.db, 'demands', 'c0'), { title: 'X' })); await no(setDoc(doc(bia.db, 'demands', 'b3'), demand(dona.uid, bia.uid))); await no(setDoc(doc(lider.db, 'demands', 'l1'), demand(lider.uid, lider.uid)));
     await no(updateDoc(doc(lider.db, 'demands', 'c0'), { status: 'fazendo' })); await no(deleteDoc(doc(lider.db, 'demands', 'c0'))); await no(updateDoc(doc(bia.db, 'demands', 'b1'), { link: 'javascript:alert(1)' }));

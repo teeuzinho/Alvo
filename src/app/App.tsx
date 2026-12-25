@@ -18,19 +18,19 @@ import { Icon, Toaster, toast, transition } from '../ui/kit';
 import { readMe, SessionContext, useToday, writeMe, type Session } from './session';
 
 type Tab = 'cartaz' | 'agenda' | 'voce';
-type Panel = { kind: 'demand'; id: string } | { kind: 'new'; eventId?: string } | { kind: 'event'; id?: string } | { kind: 'invite' } | null;
+type Panel = { kind: 'demand'; id: string } | { kind: 'new'; eventId?: string; date?: string } | { kind: 'event'; id?: string } | { kind: 'invite' } | null;
 const TABS = [['cartaz', 'home', 'Início'], ['agenda', 'agenda', 'Agenda'], ['voce', 'me', 'Você']] as const;
 
 export function App() {
   const { people, events } = useData(), today = useToday();
-  const [meId, setMeId] = useState(CLOUD ? null : readMe), [tab, setTab] = useState<Tab>('cartaz'), [open, setOpen] = useState<string | null>(null), [panel, setPanel] = useState<Panel>(null);
+  const [meId, setMeId] = useState(CLOUD ? null : readMe), [tab, setTab] = useState<Tab>('cartaz'), [open, setOpen] = useState<string | null>(null), [panel, setPanel] = useState<Panel>(null), [look, setLook] = useState<'mes' | 'lista'>('mes');
   const [invite, setInvite] = useState(() => (CLOUD ? null : readInvite(location.hash))), account = useAccount();
   useEffect(() => { if (CLOUD) import('../data/cloud').then(m => m.startCloud(toast), () => setAccount({ kind: 'erro', text: 'Sem internet para abrir pela primeira vez.' })); }, []);
   useEffect(() => { if (CLOUD) { if (account.kind === 'dentro' && /^#(convite|dono)=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); return; } const f = () => { const i = readInvite(location.hash); if (i) setInvite(i); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, [account.kind]);
   const myId = CLOUD ? (account.kind === 'dentro' ? account.uid : null) : meId, me = people.find(p => p.id === myId), current = events.find(e => e.id === open);
   const go = (f: () => void) => transition(() => { f(); scrollTo(0, 0); });
   const openEvent = useCallback((id: string) => go(() => { setOpen(id); }), []);
-  const session = useMemo<Session | null>(() => me ? { me, today, openEvent, openDemand: (d: Demand) => setPanel({ kind: 'demand', id: d.id }), newDemand: eventId => setPanel({ kind: 'new', eventId }) } : null, [me, today, openEvent]);
+  const session = useMemo<Session | null>(() => me ? { me, today, openEvent, openDemand: (d: Demand) => setPanel({ kind: 'demand', id: d.id }), newDemand: (eventId, date) => setPanel({ kind: 'new', eventId, date }) } : null, [me, today, openEvent]);
   const close = () => setPanel(null);
   const enter = (id: string) => go(() => { writeMe(id); setMeId(id); if (invite) { setInvite(null); history.replaceState(null, '', location.pathname + location.search); } setTab('cartaz'); setOpen(null); });
   return (
@@ -39,11 +39,11 @@ export function App() {
       {CLOUD && !session ? <Gate /> : !session || invite ? <Onboarding key={invite && invite !== 'invalido' ? invite.id : ''} invite={invite} onDone={enter} /> : (
         <SessionContext value={session}>
           {current ? <EventPage key={current.id} event={current} onBack={() => go(() => setOpen(null))} onEdit={() => setPanel({ kind: 'event', id: current.id })} />
-            : tab === 'cartaz' ? <Home onInvite={() => setPanel({ kind: 'invite' })} onNewEvent={() => setPanel({ kind: 'event' })} onAgenda={() => go(() => setTab('agenda'))} onProfile={() => go(() => setTab('voce'))} />
-            : tab === 'agenda' ? <Agenda /> : <Profile key={session.me.id} onSwitch={enter} />}
-          {!current && <nav className="tabs" aria-label="Seções"><i className="ind" style={{ transform: `translateX(${TABS.findIndex(t => t[0] === tab) * 100}%)` }} />{TABS.map(([id, icon, text]) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => go(() => { setOpen(null); setTab(id); })}><Icon name={icon} />{text}</button>)}</nav>}
+            : tab === 'cartaz' ? <Home onInvite={() => setPanel({ kind: 'invite' })} onNewEvent={() => setPanel({ kind: 'event' })} onAgenda={() => go(() => { setLook('lista'); setTab('agenda'); })} onProfile={() => go(() => setTab('voce'))} />
+            : tab === 'agenda' ? <Agenda start={look} /> : <Profile key={session.me.id} onSwitch={enter} />}
+          {!current && <nav className="tabs" aria-label="Seções"><i className="ind" style={{ transform: `translateX(${TABS.findIndex(t => t[0] === tab) * 100}%)` }} />{TABS.map(([id, icon, text]) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => go(() => { setOpen(null); setLook('mes'); setTab(id); })}><Icon name={icon} />{text}</button>)}</nav>}
           {panel?.kind === 'demand' && <DemandSheet id={panel.id} onClose={close} />}
-          {panel?.kind === 'new' && <DemandForm eventId={panel.eventId} onClose={close} />}
+          {panel?.kind === 'new' && <DemandForm eventId={panel.eventId} date={panel.date} onClose={close} />}
           {panel?.kind === 'invite' && <InviteSheet onClose={close} />}
           {panel?.kind === 'event' && <EventForm event={events.find(e => e.id === panel.id)} onClose={close} onSaved={id => { close(); if (!panel.id) go(() => { setTab('cartaz'); setOpen(id); }); }} onRemoved={() => { close(); setOpen(null); }} />}
         </SessionContext>

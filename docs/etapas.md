@@ -9,3 +9,6 @@
 - Quem administra escolhe nome e função; o servidor guarda isso em um código aleatório de uso único, com validade.
 - O link leva só o código. A pessoa abre, entra com a conta Google e o convite fica preso a essa conta.
 - A função é conferida nas regras do banco, nunca no que veio pelo link. Convite não cria administrador.
+
+## Referências
+No banco, a arte e as referências ficam no campo `link`, separadas por espaço (`src/domain/refs.ts`), para não mudar as regras. Quando as regras forem trocadas por outro motivo, vale separar em um campo próprio.
