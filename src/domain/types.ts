@@ -1,0 +1,60 @@
+export type Role = 'produz' | 'pede' | 'aprova' | 'acompanha';
+export type Status = 'fazer' | 'fazendo' | 'aprovacao' | 'pronto' | 'postado';
+export type Kind = 'arte' | 'video' | 'carrossel' | 'foto';
+
+export interface Person {
+  id: string;
+  name: string;
+  /** Função usada quando o evento não define outra. */
+  role: Role;
+  admin: boolean;
+  notify: boolean;
+  /** Recebeu o convite e ainda não entrou. */
+  invited?: boolean;
+}
+
+export interface EventItem {
+  id: string;
+  name: string;
+  /** AAAA-MM-DD, sempre no calendário local. */
+  date: string;
+  time: string;
+  place: string;
+  cover: string;
+  /** Versão minúscula e já desfocada da capa: dá a cor da tela sem pesar. */
+  soft: string;
+  /** Dias antes do post em que a arte precisa estar pronta. */
+  lead: number;
+  /** Só guarda quem tem função diferente da habitual neste evento. */
+  roles: Record<string, Role>;
+}
+
+export interface Demand {
+  id: string;
+  eventId: string;
+  title: string;
+  kind: Kind;
+  date: string;
+  time: string;
+  status: Status;
+  ownerId: string;
+  askedBy: string;
+  note: string;
+  link: string;
+  /** Dias antes do evento, quando veio de um padrão. Acompanha mudanças de data. */
+  offset?: number;
+  /** Último pedido de ajuste de quem aprova. */
+  adjust?: string;
+}
+
+export interface Pattern {
+  id: string;
+  name: string;
+  items: { offset: number; title: string }[];
+}
+
+export interface AppData {
+  people: Person[];
+  events: EventItem[];
+  demands: Demand[];
+}

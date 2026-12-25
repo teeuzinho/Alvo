@@ -1,0 +1,105 @@
+import { useState, type FormEvent } from 'react';
+import { useSession } from '../app/session';
+import { actions, newId, useData } from '../data/store';
+import { daysUntil, hour, isIso, relativeDay } from '../domain/dates';
+import type { Demand, Kind, Status } from '../domain/types';
+import { can, dueDate, flow, isLate, isReady, KIND_LABEL, STATUS_LABEL, upcoming } from '../domain/workflow';
+import { Danger, Sheet, toast } from '../ui/kit';
+
+export function useStatus(d: Demand) {
+  const { me } = useSession(), { events, people } = useData(), event = events.find(e => e.id === d.eventId);
+  const steps = event ? flow(event, people) : [], may = (s: Status) => !!event && can.setStatus(me, event, d, s, people);
+  const next = steps[steps.indexOf(d.status) + 1];
+  const set = (status: Status, adjust?: string) => { const { adjust: _old, ...rest } = d; if (!actions.saveDemand({ ...rest, status, ...(adjust ? { adjust } : {}) })) toast('Não coube na memória do aparelho'); };
+  return { event, steps, may, set, next: next && may(next) ? next : undefined };
+}
+
+export function StatusTag({ status, hit }: { status: Status; hit?: boolean }) {
+  return <span className={`tagst ${status}${hit ? ' hit' : ''}`}><i />{STATUS_LABEL[status]}</span>;
+}
+
+export function DemandRow({ d, i = 0, showEvent = true }: { d: Demand; i?: number; showEvent?: boolean }) {
+  const { me, today, openDemand } = useSession(), { event, next, set } = useStatus(d), [hit, setHit] = useState(0);
+  if (!event) return null;
+  const late = isLate(d, event, today), due = daysUntil(dueDate(d, event), today), viewer = !can.createDemand(me, event), when = `${relativeDay(d.date, today)}, ${hour(d.time)}`;
+  // Uma linha só: o aviso entra no lugar da data quando importa mais do que ela.
+  const alert = d.adjust && d.status === 'fazendo' ? 'Pediram ajuste' : late ? (daysUntil(d.date, today) < 0 ? 'Passou do dia' : 'Arte atrasada') : !isReady(d) && !viewer && due <= 1 ? (due <= 0 ? 'Entregar hoje' : 'Entregar até amanhã') : '';
+  const line = viewer && d.status !== 'postado' ? `Programado para ${when}` : when.charAt(0).toUpperCase() + when.slice(1);
+  return (
+    <div className={`row${showEvent ? '' : ' bare'}${d.status === 'postado' ? ' out' : ''}`} style={{ ['--i' as string]: Math.min(i, 10) }}>
+      {showEvent && <img className="mini" src={event.cover} alt={event.name} loading="lazy" decoding="async" />}
+      <button type="button" className="main" onClick={() => openDemand(d)}><b>{d.title}</b><small className={alert ? (late ? 'bad' : 'warn') : undefined}>{alert || line}</small></button>
+      {next
+        ? <button type="button" className="step" aria-label={`${STATUS_LABEL[d.status]}. ${d.title}: mudar para ${STATUS_LABEL[next]}`} onClick={() => { setHit(h => h + 1); set(next); }}><StatusTag key={hit} status={d.status} hit={hit > 0} /></button>
+        : <span className="step"><StatusTag status={d.status} /></span>}
+    </div>
+  );
+}
+
+export function ApprovalCard({ d }: { d: Demand }) {
+  const { today } = useSession(), { event, set } = useStatus(d), [asking, setAsking] = useState(false), [text, setText] = useState('');
+  if (!event) return null;
+  return (
+    <div className="glass ask"><h3>{d.title}</h3><p>{event.name}, programado para {relativeDay(d.date, today)} às {hour(d.time)}. {d.link.startsWith('https://') ? <a href={d.link} target="_blank" rel="noopener noreferrer">Ver a arte</a> : 'Sem link da arte ainda.'}</p>
+      {asking
+        ? <form onSubmit={e => { e.preventDefault(); if (text.trim()) { set('fazendo', text.trim()); toast('Ajuste enviado'); } }}><label className="f">O que precisa mudar?<textarea autoFocus value={text} maxLength={300} onChange={e => setText(e.target.value)} /></label><div className="two"><button type="button" className="btn" onClick={() => setAsking(false)}>Voltar</button><button className="btn solid" disabled={!text.trim()}>Enviar</button></div></form>
+        : <div className="two"><button type="button" className="btn" onClick={() => setAsking(true)}>Pedir ajuste</button><button type="button" className="btn solid" onClick={() => { set('pronto'); toast('Aprovado'); }}>Aprovar</button></div>}
+    </div>
+  );
+}
+
+export function DemandSheet({ id, onClose }: { id: string; onClose: () => void }) {
+  const { demands } = useData(), d = demands.find(x => x.id === id);
+  return d ? <DemandDetail d={d} onClose={onClose} /> : null;
+}
+function DemandDetail({ d, onClose }: { d: Demand; onClose: () => void }) {
+  const { me, today } = useSession(), { people } = useData(), { event, steps, may, set } = useStatus(d), [edit, setEdit] = useState(false);
+  if (!event) return null;
+  const work = can.work(me, event, d), name = (id: string) => people.find(p => p.id === id)?.name ?? 'Sem responsável';
+  if (edit) return <DemandForm demand={d} onClose={onClose} />;
+  return (
+    <Sheet title={d.title} onClose={onClose}>
+      {d.adjust && d.status === 'fazendo' && <p className="note"><b>Ajuste pedido:</b> {d.adjust}</p>}
+      {d.status === 'aprovacao' && can.approve(me, event) ? <ApprovalCard d={d} /> : work
+        ? <><p className="lb">Situação</p><div className="chips">{steps.map(s => <button type="button" key={s} aria-pressed={s === d.status} disabled={s !== d.status && !may(s)} style={s !== d.status && !may(s) ? { opacity: .4 } : undefined} onClick={() => s !== d.status && set(s)}>{STATUS_LABEL[s]}</button>)}</div></>
+        : <p className="lb">{STATUS_LABEL[d.status]}</p>}
+      <div className="glass" style={{ padding: '4px 18px', marginBottom: 14 }}>
+        {([['Evento', event.name], ['Vai ao ar', `${relativeDay(d.date, today)} às ${hour(d.time)}`], ['Arte pronta até', relativeDay(dueDate(d, event), today)], ['Tipo', KIND_LABEL[d.kind]], ['Quem faz', name(d.ownerId)], ['Quem pediu', name(d.askedBy)]] as const).map(([k, v], i) => <div className="who" key={k} style={i ? undefined : { borderTop: 0 }}><small>{k}</small><div style={{ textAlign: 'right' }}>{v}</div></div>)}
+      </div>
+      {d.note && <p style={{ marginBottom: 14, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{d.note}</p>}
+      <div className="stack">{d.link.startsWith('https://') && <a className="btn solid" style={{ textDecoration: 'none' }} href={d.link} target="_blank" rel="noopener noreferrer">Abrir a arte</a>}{(work || d.askedBy === me.id) && <button type="button" className="btn" onClick={() => setEdit(true)}>Editar</button>}</div>
+    </Sheet>
+  );
+}
+
+const field = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+export function DemandForm({ demand, eventId, onClose }: { demand?: Demand; eventId?: string; onClose: () => void }) {
+  const { me, today } = useSession(), { events, people } = useData(), [kind, setKind] = useState<Kind>(demand?.kind ?? 'arte');
+  const list = (demand ? events : upcoming(events, today)).filter(e => can.createDemand(me, e) || e.id === demand?.eventId), first = eventId ?? list[0]?.id;
+  const makers = people.filter(p => p.role === 'produz' || p.role === 'pede');
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget), title = field(f, 'title'), date = field(f, 'date'); let link = field(f, 'link');
+    if (!title || !isIso(date)) return toast('Coloque o que é e o dia');
+    if (link) { try { const u = new URL(/^https?:\/\//.test(link) ? link : `https://${link}`); u.protocol = 'https:'; link = u.href; } catch { return toast('Confira o link'); } }
+    const { offset: _off, ...base } = demand ?? { id: newId(), eventId: field(f, 'event'), status: 'fazer' as Status, askedBy: me.id };
+    const next: Demand = { ...base, title, kind, date, time: field(f, 'time') || '19:00', ownerId: field(f, 'owner'), note: field(f, 'note'), link };
+    if (demand?.offset !== undefined && demand.date === date) next.offset = demand.offset; // mudou o dia à mão: deixa de seguir o evento
+    toast(actions.saveDemand(next) ? (demand ? 'Demanda salva' : 'Demanda criada') : 'Não coube na memória do aparelho'); onClose();
+  }
+  if (!first) return <Sheet title="Nova demanda" onClose={onClose}><p className="lb">Crie um evento primeiro. As demandas ficam dentro dele.</p></Sheet>;
+  return (
+    <Sheet title={demand ? 'Editar demanda' : 'Nova demanda'} onClose={onClose}>
+      <form onSubmit={submit}>
+        {!demand && <label className="f">Evento<select name="event" defaultValue={first}>{list.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>}
+        <label className="f">O que precisa?<input name="title" maxLength={80} defaultValue={demand?.title} placeholder="Convite para os visitantes" autoComplete="off" /></label>
+        <p className="lb">Tipo</p><div className="chips">{(Object.keys(KIND_LABEL) as Kind[]).map(k => <button type="button" key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>)}</div>
+        <div className="two"><label className="f">Dia do post<input name="date" type="date" defaultValue={demand?.date} /></label><label className="f">Hora<input name="time" type="time" defaultValue={demand?.time ?? '19:00'} /></label></div>
+        <label className="f">Quem faz<select name="owner" defaultValue={demand?.ownerId ?? makers.find(p => p.role === 'produz')?.id}>{makers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label className="f">Detalhes<textarea name="note" maxLength={600} defaultValue={demand?.note} placeholder="Texto, ideia ou referência" /></label>
+        <label className="f">Link da arte ou referência<input name="link" inputMode="url" defaultValue={demand?.link} placeholder="Opcional" autoComplete="off" /></label>
+        <div className="stack"><button className="btn solid">{demand ? 'Salvar' : 'Criar demanda'}</button>{demand && <Danger onConfirm={() => { actions.removeDemand(demand.id); onClose(); toast('Demanda apagada'); }}>Apagar demanda</Danger>}</div>
+      </form>
+    </Sheet>
+  );
+}

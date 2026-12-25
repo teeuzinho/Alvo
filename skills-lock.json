@@ -1,0 +1,32 @@
+{
+  "composition-patterns": {
+    "repo": "https://github.com/vercel-labs/agent-skills",
+    "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+    "sha256": "3b20884698945e0c59fbfdd6668f27602a66af2d3893d6504d660b27c94952b6"
+  },
+  "react-best-practices": {
+    "repo": "https://github.com/vercel-labs/agent-skills",
+    "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+    "sha256": "4af3e95aa753e82f4415a716ca2c1cf920d38f788df4f0d9c01e62bf01dbc104"
+  },
+  "react-view-transitions": {
+    "repo": "https://github.com/vercel-labs/agent-skills",
+    "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+    "sha256": "5e2a5e6c6572a5ec2f69904575d2c1c9b7c0274b834475650d2ecea3446ba728"
+  },
+  "ui-ux-pro-max": {
+    "repo": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+    "commit": "b3e87f8afed9e67261a0b35991abff1385977e13",
+    "sha256": "253ff14668a32b8d074a4ca5c388f1d37bbd00db2ac5c369a26b54c55785644b"
+  },
+  "web-design-guidelines": {
+    "repo": "https://github.com/vercel-labs/agent-skills",
+    "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+    "sha256": "e00cb826cd805a59a39694dc005b3b1264dae306d62e1ddb9df37047e98dda78"
+  },
+  "webapp-testing": {
+    "repo": "https://github.com/anthropics/skills",
+    "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+    "sha256": "8320d78c856340fa2f09a3ffb79b91de9427945abc18d36b6d7e9204120dad0a"
+  }
+}
