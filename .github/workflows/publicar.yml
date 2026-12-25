@@ -20,7 +20,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:visual
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 25 }
       - run: npm run test:nuvem
       - run: npm run test:nuvem:app
       - uses: actions/upload-artifact@v7
