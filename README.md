@@ -8,7 +8,7 @@ Com `?demo` no fim do endereço, abre um exemplo com pessoas e eventos inventado
 - `src/domain`: regras (datas, contagem, funções, painel). Sem tela, com testes.
 - `src/data`: dados. `cloud.ts` fala com o Firebase e só é baixado no site publicado; `diff.ts` manda só o que mudou.
 - `src/features`: telas. `src/ui`: componentes e estilo.
-- `src/ui/sky.ts`: a cena da abertura. `node scripts/icone.mjs` refaz os ícones a partir dela.
+- `scripts/abertura`: filme de abertura, som, capas de exemplo e ícone. `a.c` desenha, `post.py` finaliza, `tudo.sh` junta.
 - `docs`: direção visual e próximas etapas.
 
 ```

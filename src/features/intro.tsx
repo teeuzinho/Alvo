@@ -1,61 +1,53 @@
 import { useEffect, useRef, useState } from 'react';
+import film from '../assets/abertura.mp4';
 import { BRAND } from '../domain/brand';
-import { createSky } from '../ui/sky';
 
-const VISIT = 'daybreak-intro', FULL = 'daybreak-abertura';
+const VISIT = 'daybreak-intro', FULL = 'daybreak-abertura-2';
 const read = (s: () => Storage, k: string) => { try { return s().getItem(k) === '1'; } catch { return false; } };
 const mark = (s: () => Storage, k: string) => { try { s().setItem(k, '1'); } catch { /* repete na próxima */ } };
 const visit = () => sessionStorage, device = () => localStorage;
-const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-export function Mark({ size = 1 }: { size?: number }) {
-  return <span className="mark" style={{ fontSize: `${size}em` }} aria-hidden="true"><svg className="sky" viewBox="0 0 160 50"><svg width="160" height="46"><circle cx="80" cy="46" r="32" /></svg><path d="M8 48h144" /></svg><span className="word">{[...BRAND.name].map((c, i) => <span key={i}><b>{c}</b></span>)}</span></span>;
-}
+const ring = (n: number, r: number, size: number, edge: number) => Array.from({ length: n }, (_, i) => { const a = edge + i * (Math.PI - 2 * edge) / (n - 1); return <circle key={`${r}-${i}`} cx={60 + Math.cos(a) * r} cy={58 - Math.sin(a) * r} r={size} />; });
+/** O sol da abertura, em desenho: meia esfera e duas fileiras de luz. */
+export const Sun = () => <svg className="sun" viewBox="4 2 112 57" fill="currentColor" aria-hidden="true"><path d="M35 58a25 25 0 0 1 50 0z" />{ring(5, 37.5, 4.6, .42)}{ring(7, 50, 3.2, .22)}</svg>;
+export const Mark = () => <span className="mark" aria-hidden="true"><Sun />{BRAND.name}</span>;
 
 let replay: () => void = () => {};
-/** Passa o filme inteiro de novo (tela Você). */
+/** Passa o filme inteiro de novo, com som (tela Você). */
 export const playIntro = () => replay();
 
 /**
- * Abertura. A primeira vez no aparelho passa o filme inteiro; nas visitas seguintes, só o final.
- * Um toque pula. Com movimento reduzido, não aparece.
+ * Abertura em 3D (feita em scripts/abertura). A primeira vez no aparelho passa inteira; depois, só do clarão em diante.
+ * Começa muda, porque o iPhone só libera som depois de um toque. Com movimento reduzido, não aparece.
  */
-const LENGTH = 5.2, SHORT = 2.7, LEAVE = .9;
+const FLASH = 2, END = 4.3;
 export function Intro() {
-  const [run, setRun] = useState<{ from: number; key: number } | null>(() => (calm() || read(visit, VISIT) ? null : { from: read(device, FULL) ? SHORT : 0, key: 0 }));
-  useEffect(() => { replay = () => setRun({ from: 0, key: Date.now() }); return () => { replay = () => {}; }; }, []);
-  return run && <Film key={run.key} from={run.from} onEnd={() => setRun(null)} />;
+  const [run, setRun] = useState<{ from: number; sound: boolean; key: number } | null>(() => (matchMedia('(prefers-reduced-motion:reduce)').matches || read(visit, VISIT) ? null : { from: read(device, FULL) ? FLASH : 0, sound: false, key: 0 }));
+  useEffect(() => { replay = () => setRun({ from: 0, sound: true, key: Date.now() }); return () => { replay = () => {}; }; }, []);
+  return run && <Film key={run.key} from={run.from} sound={run.sound} onEnd={() => setRun(null)} />;
 }
 
-function Film({ from, onEnd }: { from: number; onEnd: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null), leaveAt = useRef(LENGTH), clock = useRef(from), end = useRef(onEnd), [out, setOut] = useState(false), [drawn, setDrawn] = useState(true);
+function Film({ from, sound, onEnd }: { from: number; sound: boolean; onEnd: () => void }) {
+  const video = useRef<HTMLVideoElement>(null), end = useRef(onEnd), [out, setOut] = useState(false), [quiet, setQuiet] = useState(!sound);
   end.current = onEnd;
+  const leave = () => setOut(true);
   useEffect(() => {
     mark(visit, VISIT); mark(device, FULL);
-    const c = canvas.current!, sky = createSky(c);
-    if (!sky) setDrawn(false);
-    let scale = Math.min(devicePixelRatio || 1, 2) * .8, frame = 0, last = performance.now(), slow = 0;
-    const fit = () => { c.width = Math.round(innerWidth * scale); c.height = Math.round(innerHeight * scale); };
-    fit(); addEventListener('resize', fit);
-    const step = (now: number) => {
-      const gap = now - last; last = now;
-      // aparelho parado em segundo plano não pula a cena; aparelho lento desenha menor
-      clock.current += Math.min(gap, 250) / 1000;
-      if (gap > 26 && ++slow === 8 && scale > .6) { scale *= .62; slow = 0; fit(); }
-      const t = clock.current, leaving = Math.max(0, (t - leaveAt.current) / LEAVE);
-      if (leaving > 0) setOut(true);
-      if (leaving >= 1) { end.current(); return; }
-      sky?.draw(t, leaving * leaving * (3 - 2 * leaving));
-      frame = requestAnimationFrame(step);
-    };
-    sky?.draw(from); frame = requestAnimationFrame(step);
-    return () => { cancelAnimationFrame(frame); removeEventListener('resize', fit); sky?.stop(); };
-  }, [from]);
-  const mid = (BRAND.name.length - 1) / 2;
+    const v = video.current!; v.muted = !sound;
+    const start = () => { if (from) v.currentTime = from; };
+    if (v.readyState >= 1) start(); else v.addEventListener('loadedmetadata', start, { once: true });
+    // Bateria fraca ou som bloqueado: tenta mudo; se nem assim, o app abre direto.
+    v.play().catch(() => { v.muted = true; setQuiet(true); return v.play(); }).catch(leave);
+    let last = -1, still = 0;
+    const watch = setInterval(() => { still = v.currentTime === last ? still + 1 : 0; last = v.currentTime; if (still >= 14) leave(); }, 250);
+    return () => { clearInterval(watch); v.pause(); };
+  }, [from, sound]);
+  useEffect(() => { if (!out) return; const t = setTimeout(() => end.current(), 420); return () => clearTimeout(t); }, [out]);
   return (
-    <button type="button" className={`intro${out ? ' out' : ''}${drawn ? '' : ' flat'}`} style={{ ['--from' as string]: `${-from}s` }} aria-label={`${BRAND.name}, ${BRAND.team}. Toque para entrar`} onClick={() => { leaveAt.current = Math.min(leaveAt.current, clock.current); }}>
-      <canvas ref={canvas} /><i className="matte" /><i className="matte low" />
-      <span className="title" aria-hidden="true"><span className="cast">{[...BRAND.name].map((c, i) => <b key={i} style={{ ['--far' as string]: i - mid, ['--near' as string]: Math.abs(i - mid) }}>{c}</b>)}</span><small>{BRAND.team}</small></span>
-    </button>
+    <div className={out ? 'intro out' : 'intro'} data-from={from}>
+      <video ref={video} src={film} playsInline muted={quiet} preload="auto" aria-hidden="true" tabIndex={-1} onError={leave} onEnded={leave} onTimeUpdate={e => { if (e.currentTarget.currentTime >= END) leave(); }} />
+      <button type="button" className="skip" aria-label={`${BRAND.name}, ${BRAND.team}. Toque para entrar`} onClick={leave} />
+      {quiet && <button type="button" className="btn sound" onClick={() => { const v = video.current; if (!v) return; v.muted = false; v.currentTime = 0; setQuiet(false); v.play().catch(leave); }}>Ver com som</button>}
+    </div>
   );
 }

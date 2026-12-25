@@ -14,7 +14,7 @@ export const Icon = ({ name, size = 22 }: { name: keyof typeof PATHS; size?: num
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name === 'dots' ? 3.2 : 1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>
 );
 
-const TONES = ['#ffd2a8', '#ffb3c1', '#b8e0ff', '#d9c2ff', '#c4f0cf'];
+const TONES = ['#ffffff', '#d8ff2e', '#ff8a5c', '#9db8ff', '#8fe3c4'];
 export function Avatar({ person, small }: { person: Person; small?: boolean }) {
   const word = person.name.trim().split(/\s+/).at(-1) ?? '?';
   const tone = TONES[Math.max(0, useData().people.findIndex(p => p.id === person.id)) % TONES.length];

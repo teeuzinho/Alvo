@@ -29,7 +29,7 @@ test('entrada e telas principais', async ({ page }) => {
   await page.waitForTimeout(1300); await shot(page, '01-entrada'); await healthy(page);
   await page.getByRole('button', { name: 'Começar' }).click(); await page.waitForTimeout(500); await shot(page, '02-quem'); await page.reload();
   await enter(page, 'Caio'); await shot(page, '03-cartaz'); await healthy(page);
-  await page.evaluate(() => scrollTo(0, 620)); await page.waitForTimeout(500); await shot(page, '04-fila'); await page.evaluate(() => scrollTo(0, 0));
+  await page.evaluate(() => scrollTo(0, 800)); await page.waitForTimeout(500); await shot(page, '04-fila'); await page.evaluate(() => scrollTo(0, 0));
   await page.locator('.poster').first().click(); await expect(page.getByRole('heading', { level: 1, name: 'Culto da Virada' })).toBeVisible(); await expect(page.locator('.say')).toBeInViewport(); await healthy(page); await shot(page, '05-evento');
   await page.getByRole('button', { name: 'Arquivos' }).click(); await healthy(page); await expect(page.locator('.colors button')).toHaveCount(5); await page.evaluate(() => scrollTo(0, 330)); await page.waitForTimeout(300); await shot(page, '06-arquivos');
   await page.getByRole('button', { name: 'Demandas' }).click(); await healthy(page); await shot(page, '06b-demandas'); await page.getByRole('button', { name: 'Resumo' }).click(); await page.waitForTimeout(1500); await page.evaluate(() => scrollTo(0, 420)); await page.waitForTimeout(300); await shot(page, '05b-resumo'); await page.getByRole('button', { name: 'Equipe' }).click(); await healthy(page); await shot(page, '07-equipe'); await page.getByRole('button', { name: 'Fechar' }).click();
@@ -51,7 +51,7 @@ test('Caio cria um evento com capa e a contagem nasce pronta', async ({ page }) 
 test('aprovação: Helena pede ajuste, Caio refaz, Helena aprova', async ({ page }) => {
   const as = async (n: string) => { await page.getByRole('button', { name: 'Você', exact: true }).click(); await page.getByRole('button', { name: new RegExp(n) }).last().click(); await page.waitForTimeout(700); };
   await enter(page, 'Helena'); await expect(page.getByRole('heading', { name: 'Esperando você' })).toBeVisible(); await healthy(page); await shot(page, '11-lideranca');
-  await page.evaluate(() => scrollTo(0, 640)); await page.waitForTimeout(400); await shot(page, '12-aprovar');
+  await page.evaluate(() => scrollTo(0, 800)); await page.waitForTimeout(400); await shot(page, '12-aprovar');
   await expect(page.getByRole('button', { name: 'Novo evento' })).toHaveCount(0); await expect(page.getByRole('button', { name: /demanda/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Pedir ajuste' }).first().click(); await page.getByLabel('O que precisa mudar?').fill('Trocar a data'); await page.getByRole('button', { name: 'Enviar' }).click();
   await as('Caio'); await page.getByRole('button', { name: 'Ver tudo' }).click(); await expect(page.getByText('Pediram ajuste')).toBeVisible();
@@ -76,21 +76,19 @@ test('painel do evento muda quando uma demanda avança', async ({ page }) => {
   await page.locator('.nextup .step').click(); await expect(page.locator('.legend')).toContainText('2 fazendo'); await page.locator('.nextup .step').click(); await expect(page.locator('.lead .sr')).toHaveText('4'); await expect(page.locator('.legend')).toContainText('3 prontas');
 });
 
-test('abertura: filme inteiro na primeira vez, curto depois, e um toque pula', async ({ page }) => {
-  test.setTimeout(90000); const film = page.locator('.intro');
+test('abertura: inteira na primeira vez, curta depois, e um toque pula', async ({ page }) => {
+  test.setTimeout(60000); const film = page.locator('.intro'), still = test.info().project.name.includes('reduzido');
   await page.goto('/#intro'); await page.evaluate(() => { sessionStorage.clear(); localStorage.clear(); }); await page.reload();
-  if (test.info().project.name.includes('reduzido')) { await expect(film).toHaveCount(0); return; }
-  await expect(film).not.toHaveClass(/flat/); await page.waitForTimeout(3000); await expect(film).toHaveCount(1); await shot(page, '00-abertura'); await expect(film).toHaveCount(0, { timeout: 25000 });
-  await page.reload(); await expect(film).toHaveCount(0);
-  await page.evaluate(() => sessionStorage.clear()); await page.reload(); await expect(film).toHaveAttribute('style', /-2\.7s/); await film.click(); await expect(film).toHaveCount(0, { timeout: 8000 });
-  await enter(page, 'Caio'); await page.getByRole('button', { name: 'Você', exact: true }).click(); await page.getByRole('button', { name: 'Rever a abertura' }).click(); await expect(film).toHaveCount(1); await film.click(); await expect(film).toHaveCount(0, { timeout: 8000 });
+  if (still) { await expect(film).toHaveCount(0); return; }
+  await expect(film).toHaveAttribute('data-from', '0'); await film.click(); await expect(film).toHaveCount(0); await page.reload(); await expect(film).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.clear()); await page.reload(); await expect(film).toHaveAttribute('data-from', '2'); await expect(film).toHaveCount(0, { timeout: 15000 });
+  await enter(page, 'Caio'); await page.getByRole('button', { name: 'Você', exact: true }).click(); await page.getByRole('button', { name: 'Rever a abertura' }).click(); await expect(film).toHaveCount(1); await film.click(); await expect(film).toHaveCount(0);
 });
 
-test('abertura funciona sem placa de vídeo', async ({ page }) => {
-  if (test.info().project.name.includes('reduzido')) return;
-  await page.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, k: string, ...a: unknown[]) { return k === 'webgl' ? null : (real as (...x: unknown[]) => unknown).call(this, k, ...a); } as typeof real; });
-  await page.goto('/#intro'); await page.evaluate(() => { sessionStorage.clear(); localStorage.clear(); }); await page.reload();
-  await expect(page.locator('.intro')).toHaveClass(/flat/); await page.waitForTimeout(3500); await shot(page, '00-sem-video'); await expect(page.locator('.intro')).toHaveCount(0, { timeout: 8000 });
+test('trocar de evento muda a cena e os cartões', async ({ page }) => {
+  await enter(page, 'Caio'); await expect(page.getByRole('heading', { level: 2, name: 'Culto da Virada' })).toBeVisible();
+  await page.locator('.poster').nth(1).click(); await expect(page.getByRole('heading', { level: 2, name: 'Congresso Teen' })).toBeVisible(); await expect(page.locator('.rail')).toContainText('2 de 4'); await page.waitForTimeout(1200); await healthy(page); await shot(page, '03b-congresso');
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click(); await expect(page.getByRole('heading', { level: 1, name: 'Congresso Teen' })).toBeVisible(); await page.waitForTimeout(1200); await shot(page, '05c-congresso');
 });
 
 test('capa branca continua legível', async ({ page }) => {

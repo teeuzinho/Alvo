@@ -14,6 +14,13 @@ Usar os princípios. Não copiar telas, marcas, fotos, pôsteres ou personagens.
 9. **Poucos controles:** um botão branco principal, ícones redondos e barra flutuante.
 10. **Uma ideia por tela.** O resto aparece ao rolar.
 
+## Direção escolhida (25/12/2026)
+Preto com um verde-limão só (`--lime`), Inter Tight em letras gigantes, cena do evento na tela toda e cartões arredondados que crescem.
+- A primeira linha do título é verde; as letras sobem uma por uma. A cena nova entra por cima da antiga, no sentido da navegação.
+- O verde marca o que está ativo ou o próximo passo. Nunca enfeite.
+- Capas de exemplo e abertura são 3D próprios, feitos em `scripts/abertura`. A marca é o mesmo sol: meia esfera e duas fileiras de pontos.
+- Foram recusados: amanhecer visto do espaço, contagem de filme antigo, créditos com serifa e trailer de cortes rápidos.
+
 ## Limites para manter
 - Texto sobre foto precisa de contraste de 4,5:1 com qualquer capa: escurecer pela luminosidade medida.
 - Desfoque pesa no celular: usar versão pequena e já desfocada da capa, com poucas camadas ao vivo.

@@ -8,6 +8,7 @@ import { summarize } from '../domain/summary';
 import { can, releaseStuck, ROLE_LABEL, roleIn } from '../domain/workflow';
 import { palette, readCover } from '../ui/cover';
 import { Avatar, Danger, Icon, Segmented, Sheet, Toggle, toast } from '../ui/kit';
+import { Letters } from '../ui/letters';
 import { CountUp, StatusBar } from '../ui/motion';
 import { DemandGroups } from './agenda';
 import { ApprovalCard, DemandRow } from './demands';
@@ -56,7 +57,7 @@ export function EventPage({ event, onBack, onEdit }: { event: EventItem; onBack:
     <main className="page" style={{ paddingTop: 14 }}>
       <div className="hero"><img className="art" src={event.cover} alt={`Cartaz: ${event.name}`} style={{ viewTransitionName: 'cover' }} />
         <div className="top"><button type="button" className="round" aria-label="Voltar" onClick={onBack}><Icon name="x" /></button>{can.editEvent(me) && <button type="button" className="round" aria-label="Editar evento" onClick={onEdit}><Icon name="dots" /></button>}</div>
-        <div className="txt"><h1>{event.name}</h1><p>{longDate(event.date)}, {hour(event.time)}</p></div>
+        <div className="txt"><Letters as="h1" text={event.name} max={21} /><p>{longDate(event.date)}, {hour(event.time)}</p></div>
       </div>
       <Segmented label="Partes do evento" value={tab} onChange={setTab} options={[{ id: 'resumo', text: 'Resumo' }, { id: 'demandas', text: 'Demandas' }, { id: 'arquivos', text: 'Arquivos' }]} />
       <div className="tabin" key={tab}>
