@@ -1,6 +1,6 @@
 name: Testar e publicar
 on:
-  push: { branches: [main, firebase] }
+  push: { branches: [main, firebase, drive] }
   pull_request:
   workflow_dispatch:
 permissions: { contents: read }
