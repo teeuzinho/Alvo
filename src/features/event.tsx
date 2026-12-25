@@ -8,7 +8,8 @@ import { summarize } from '../domain/summary';
 import { can, releaseStuck, ROLE_LABEL, roleIn } from '../domain/workflow';
 import { palette, readCover } from '../ui/cover';
 import { Avatar, Danger, Icon, Segmented, Sheet, Toggle, toast } from '../ui/kit';
-import { Letters } from '../ui/letters';
+import { EventFolder } from '../ui/glass';
+import { Rise } from '../ui/rise';
 import { CountUp, StatusBar } from '../ui/motion';
 import { DemandGroups } from './agenda';
 import { ApprovalCard, DemandRow } from './demands';
@@ -54,16 +55,14 @@ export function EventPage({ event, onBack, onEdit }: { event: EventItem; onBack:
   const { me, newDemand } = useSession(), { demands } = useData(), [tab, setTab] = useState<'resumo' | 'demandas' | 'arquivos'>('resumo'), [team, setTeam] = useState(false);
   const list = demands.filter(d => d.eventId === event.id);
   return (
-    <main className="page" style={{ paddingTop: 14 }}>
-      <div className="hero"><img className="art" src={event.cover} alt={`Cartaz: ${event.name}`} style={{ viewTransitionName: 'cover' }} />
-        <div className="top"><button type="button" className="round" aria-label="Voltar" onClick={onBack}><Icon name="x" /></button>{can.editEvent(me) && <button type="button" className="round" aria-label="Editar evento" onClick={onEdit}><Icon name="dots" /></button>}</div>
-        <div className="txt"><Letters as="h1" text={event.name} max={21} /><p>{longDate(event.date)}, {hour(event.time)}</p></div>
-      </div>
+    <main className="page">
+      <div className="bar"><button type="button" className="back" onClick={onBack}><Icon name="prev" size={20} />Voltar</button><span />{can.editEvent(me) && <button type="button" className="round" aria-label="Editar evento" onClick={onEdit}><Icon name="dots" /></button>}</div>
+      <div className="cover still"><img src={event.cover} alt={`Cartaz: ${event.name}`} style={{ viewTransitionName: 'cover' }} /><span className="hd2"><span>{longDate(event.date)}, {hour(event.time)}</span></span><Rise text={event.name} max={14.5} /></div>
       <Segmented label="Partes do evento" value={tab} onChange={setTab} options={[{ id: 'resumo', text: 'Resumo' }, { id: 'demandas', text: 'Demandas' }, { id: 'arquivos', text: 'Arquivos' }]} />
       <div className="tabin" key={tab}>
         {tab === 'resumo' && <Overview event={event} onAll={() => setTab('demandas')} onTeam={() => setTeam(true)} />}
         {tab === 'demandas' && <>{list.length ? <DemandGroups list={list} showEvent={false} /> : <p className="none">Nenhuma demanda neste evento ainda.</p>}{can.createDemand(me, event) && <button type="button" className="btn solid" style={{ marginTop: 22 }} onClick={() => newDemand(event.id)}><Icon name="plus" />Nova demanda</button>}</>}
-        {tab === 'arquivos' && <><Palette event={event} /><div className="glass soon"><h2>Pasta do Drive</h2><p>Logo, fontes, fotos e modelos deste evento vão aparecer aqui. A ligação com o Google Drive entra na próxima etapa.</p></div></>}
+        {tab === 'arquivos' && <><Palette event={event} /><div className="glass soon drive"><EventFolder event={event} mode="op" /><h2>Pasta do Drive</h2><p>Logo, fontes, fotos e modelos deste evento vão aparecer aqui. A ligação com o Google Drive entra na próxima etapa.</p></div></>}
       </div>
       {team && <TeamSheet event={event} onClose={() => setTeam(false)} />}
     </main>

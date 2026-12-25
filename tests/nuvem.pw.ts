@@ -33,7 +33,7 @@ test('do primeiro acesso à saída da equipe', async ({ browser }) => {
   const again = await phone(browser, 'penetra', hash); await expect(again.getByText('já foi usado')).toBeVisible({ timeout: 20000 });
 
   await bia.getByRole('button', { name: 'Pedir uma demanda' }).click(); await bia.getByLabel('O que precisa?').fill('Convite dos visitantes'); await bia.getByLabel('Dia do post').fill(day(3)); await bia.getByRole('button', { name: 'Criar demanda' }).click();
-  await tab(ana, 'Cartaz'); const row = ana.locator('.row', { hasText: 'Convite dos visitantes' }); await expect(row).toBeVisible(); await row.locator('.step').click();
+  await tab(ana, 'Início'); const row = ana.locator('.row', { hasText: 'Convite dos visitantes' }); await expect(row).toBeVisible(); await row.locator('.step').click();
   await expect(bia.locator('.row', { hasText: 'Convite dos visitantes' })).toContainText('Fazendo'); await shot(bia, '08-ao-vivo');
 
   await tab(ana, 'Você'); await ana.locator('.who', { hasText: 'Bia' }).click(); await ana.getByLabel('Função habitual').selectOption('acompanha'); await expect(bia.getByRole('button', { name: 'Pedir uma demanda' })).toHaveCount(0);

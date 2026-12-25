@@ -16,7 +16,7 @@ async function enter(page: Page, name: string) {
   await page.getByRole('button', { name: 'Continuar' }).click();
   const ok = page.getByRole('button', { name: 'Entendi' });
   if (/Caio|Lívia|Otávio/.test(name)) await ok.click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Daybreak' })).toBeVisible(); await page.waitForTimeout(900);
+  await expect(page.locator('.date')).toBeVisible(); await page.waitForTimeout(1100);
 }
 async function healthy(page: Page) {
   await page.waitForTimeout(700);
@@ -57,7 +57,7 @@ test('aprovação: Helena pede ajuste, Caio refaz, Helena aprova', async ({ page
   await as('Caio'); await page.getByRole('button', { name: 'Ver tudo' }).click(); await expect(page.getByText('Pediram ajuste')).toBeVisible();
   const row = page.locator('.row', { hasText: 'Pediram ajuste' }); await row.locator('.main').click(); await expect(page.getByText('Trocar a data')).toBeVisible(); await healthy(page); await shot(page, '13-ajuste');
   await expect(page.locator('dialog').getByRole('button', { name: 'Pronto' })).toBeDisabled(); await page.locator('dialog').getByRole('button', { name: 'Para aprovar' }).click(); await page.getByRole('button', { name: 'Fechar' }).click();
-  await as('Helena'); await expect(page.locator('.ask')).toHaveCount(2); await page.getByRole('button', { name: 'Aprovar' }).first().click(); await expect(page.locator('.ask')).toHaveCount(1);
+  await as('Helena'); await expect(page.locator('.ask')).toHaveCount(2); await page.getByRole('button', { name: 'Aprovar', exact: true }).first().click(); await expect(page.locator('.ask')).toHaveCount(1);
 });
 
 test('Lívia pede uma demanda e o Caio recebe', async ({ page }) => {
@@ -80,15 +80,15 @@ test('abertura: inteira na primeira vez, curta depois, e um toque pula', async (
   test.setTimeout(60000); const film = page.locator('.intro'), still = test.info().project.name.includes('reduzido');
   await page.goto('/#intro'); await page.evaluate(() => { sessionStorage.clear(); localStorage.clear(); }); await page.reload();
   if (still) { await expect(film).toHaveCount(0); return; }
-  await expect(film).toHaveAttribute('data-from', '0'); await film.click(); await expect(film).toHaveCount(0); await page.reload(); await expect(film).toHaveCount(0);
-  await page.evaluate(() => sessionStorage.clear()); await page.reload(); await expect(film).toHaveAttribute('data-from', '2'); await expect(film).toHaveCount(0, { timeout: 15000 });
+  await expect(film).toHaveAttribute('data-from', '0'); await page.waitForTimeout(2700); expect(await page.evaluate(() => { const r = document.querySelector('.intro .hi')!.getBoundingClientRect(); return r.width > r.height; })).toBe(true); await shot(page, '00-abertura'); await film.click(); await expect(film).toHaveCount(0); await page.reload(); await expect(film).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.clear()); await page.reload(); await expect(film).toHaveAttribute('data-from', '1.35'); await expect(film).toHaveCount(0, { timeout: 15000 });
   await enter(page, 'Caio'); await page.getByRole('button', { name: 'Você', exact: true }).click(); await page.getByRole('button', { name: 'Rever a abertura' }).click(); await expect(film).toHaveCount(1); await film.click(); await expect(film).toHaveCount(0);
 });
 
-test('trocar de evento muda a cena e os cartões', async ({ page }) => {
-  await enter(page, 'Caio'); await expect(page.getByRole('heading', { level: 2, name: 'Culto da Virada' })).toBeVisible();
-  await page.locator('.poster').nth(1).click(); await expect(page.getByRole('heading', { level: 2, name: 'Congresso Teen' })).toBeVisible(); await expect(page.locator('.rail')).toContainText('2 de 4'); await page.waitForTimeout(1200); await healthy(page); await shot(page, '03b-congresso');
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click(); await expect(page.getByRole('heading', { level: 1, name: 'Congresso Teen' })).toBeVisible(); await page.waitForTimeout(1200); await shot(page, '05c-congresso');
+test('pastas dos eventos abrem o evento certo, com a cor da capa', async ({ page }) => {
+  await enter(page, 'Caio'); await expect(page.getByRole('heading', { level: 1, name: 'Bom dia, Caio' })).toBeVisible(); await page.evaluate(() => scrollTo(0, 9999)); await page.waitForTimeout(600); await shot(page, '04b-pastas');
+  await page.getByRole('button', { name: /Congresso Teen/ }).click(); await expect(page.getByRole('heading', { level: 1, name: 'Congresso Teen' })).toBeVisible(); await page.waitForTimeout(1500); await healthy(page); await shot(page, '05c-congresso');
+  await page.getByRole('button', { name: 'Voltar' }).click(); await page.getByRole('button', { name: 'Convidar' }).click(); await expect(page.getByLabel('Nome da pessoa')).toBeVisible();
 });
 
 test('capa branca continua legível', async ({ page }) => {
@@ -111,8 +111,8 @@ test('convite: cria o link, a pessoa abre em outro aparelho e entra com a funç�
   const ctx = await browser.newContext({ ...test.info().project.use }), other = await ctx.newPage();
   await other.addInitScript(() => sessionStorage.setItem('daybreak-intro', '1')); await other.goto(link); await expect(other.getByText('Oi, Zoé <i>!')).toBeVisible(); await healthy(other); await other.waitForTimeout(800); await shot(other, '22-convidada');
   await other.getByRole('button', { name: 'Aceitar convite' }).click(); await expect(other.getByLabel('Seu nome')).toHaveValue('Zoé <i>'); await other.getByRole('button', { name: 'Continuar' }).click();
-  await expect(other.getByRole('heading', { level: 1, name: 'Daybreak' })).toBeVisible(); expect(other.url()).not.toContain('convite'); await expect(other.getByRole('button', { name: 'Novo evento' })).toHaveCount(0);
-  await other.reload(); await expect(other.getByRole('heading', { level: 1, name: 'Daybreak' })).toBeVisible();
+  await expect(other.getByRole('heading', { level: 1, name: /Zoé <i>/  })).toBeVisible(); expect(other.url()).not.toContain('convite'); await expect(other.getByRole('button', { name: 'Novo evento' })).toHaveCount(0);
+  await other.reload(); await expect(other.getByRole('heading', { level: 1, name: /Zoé <i>/  })).toBeVisible();
   await other.goto('/#convite=quebrado'); await expect(other.getByRole('alert')).toBeVisible(); await ctx.close();
   await page.locator('.who', { hasText: 'Aguardando' }).click(); await page.getByRole('button', { name: 'Cancelar convite' }).click(); await page.getByRole('button', { name: 'Toque de novo para apagar' }).click(); await expect(page.locator('.who', { hasText: 'Aguardando' })).toHaveCount(0);
 });

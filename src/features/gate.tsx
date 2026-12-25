@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { door, useAccount, type Pass } from '../data/account';
 import { BRAND } from '../domain/brand';
 import { readCode } from '../domain/invite';
-import { Mark } from './intro';
+import { Rise } from '../ui/rise';
 import { Hello } from './onboarding';
 
 const PASS = { usado: 'Este convite já foi usado. Se você já entrou antes, use a mesma conta.', venceu: 'Este convite venceu. Peça outro link.', invalido: 'Este convite não existe mais. Peça outro link.' };
@@ -27,7 +27,7 @@ export function Gate() {
   const run = async (f?: () => Promise<void>) => { if (!f) return; setBusy(true); setError(''); try { await f(); } catch (e) { setError(why(e)); } finally { setBusy(false); } };
   const alert = error || (typeof pass === 'string' ? PASS[pass] : ''), note = alert && <p role="alert" className="lb bad">{alert}</p>;
 
-  if (account.kind === 'carregando') return <main className="hello wait" aria-busy="true"><h1 aria-label={BRAND.name}><Mark /></h1><p role="status">Abrindo…</p></main>;
+  if (account.kind === 'carregando') return <main className="hello wait" aria-busy="true"><Rise text={BRAND.name} max={19} glow /><p role="status">Abrindo…</p></main>;
   if (account.kind === 'erro') return <main className="hello wait"><h1>Quase lá</h1><p role="alert">{account.text}</p><button type="button" className="btn solid" onClick={() => location.reload()}>Tentar de novo</button></main>;
   if (account.kind === 'fora') return (
     <Hello>{guest ? <p><b style={{ color: 'var(--ink)' }}>Oi, {guest}!</b> Seu lugar na equipe do {BRAND.team} está pronto. Entre com a sua conta do Google.</p> : <p>Os eventos do {BRAND.team}, do primeiro pedido ao último post.</p>}{note}

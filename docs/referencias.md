@@ -15,11 +15,13 @@ Usar os princípios. Não copiar telas, marcas, fotos, pôsteres ou personagens.
 10. **Uma ideia por tela.** O resto aparece ao rolar.
 
 ## Direção escolhida (25/12/2026)
-Preto com um verde-limão só (`--lime`), Inter Tight em letras gigantes, cena do evento na tela toda e cartões arredondados que crescem.
-- A primeira linha do título é verde; as letras sobem uma por uma. A cena nova entra por cima da antiga, no sentido da navegação.
-- O verde marca o que está ativo ou o próximo passo. Nunca enfeite.
-- Capas de exemplo e abertura são 3D próprios, feitos em `scripts/abertura`. A marca é o mesmo sol: meia esfera e duas fileiras de pontos.
-- Foram recusados: amanhecer visto do espaço, contagem de filme antigo, créditos com serifa e trailer de cortes rápidos.
+A mesma família do Samuka Drive: fundo quente quase preto com luz de brasa, vidro, títulos enormes e muito respiro.
+- Cada evento é uma **pasta de vidro** com a capa saindo de dentro. A cor da pasta e a luz da tela do evento vêm da capa (`src/ui/tone.ts`).
+- Saudação pelo nome, com letras que sobem uma por uma e a cor indo do branco ao laranja. A luz muda com a hora do dia.
+- Branco é a ação principal. Laranja marca destaque e link. Linhas finas separam as seções.
+- Letra do sistema (SF no iPhone); Inter Tight só onde ela não existe.
+- Abertura: a pasta sobe, abre, as capas saltam em leque, o nome sobe e um clarão leva ao app.
+- Recusados: amanhecer visto do espaço, contagem de filme antigo, créditos com serifa, trailer e preto com verde-limão.
 
 ## Limites para manter
 - Texto sobre foto precisa de contraste de 4,5:1 com qualquer capa: escurecer pela luminosidade medida.

@@ -1,15 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { actions, useData } from '../data/store';
-import { COVERS } from '../data/sample';
 import { BRAND } from '../domain/brand';
 import type { Person } from '../domain/types';
 import { Avatar } from '../ui/kit';
-import { Mark } from './intro';
+import { Rise } from '../ui/rise';
+import { Fan } from './intro';
 import { WHAT } from './invite';
 
-const FAN = [{ x: '-46%', y: '6%', a: '-10deg', s: .84, d: '.1s', z: 1 }, { x: '46%', y: '6%', a: '10deg', s: .84, d: '.2s', z: 1 }, { x: '0%', y: '0%', a: '0deg', s: 1, d: '.32s', z: 2 }];
 /** Primeira tela, igual no exemplo e no site da equipe. */
-export const Hello = ({ children }: { children: ReactNode }) => <main className="hello"><div className="fan" aria-hidden="true">{FAN.map((p, i) => <img key={i} src={COVERS[i]} alt="" style={{ ['--x' as string]: p.x, ['--y' as string]: p.y, ['--a' as string]: p.a, ['--s' as string]: p.s, ['--d' as string]: p.d, zIndex: p.z }} />)}</div><h1 aria-label={BRAND.name}><Mark /></h1>{children}</main>;
+export const Hello = ({ children }: { children: ReactNode }) => <main className="hello"><div className="stagef"><Fan /></div><Rise text={BRAND.name} max={19} glow />{children}</main>;
 
 export function Onboarding({ onDone, invite }: { onDone: (id: string) => void; invite: Person | 'invalido' | null }) {
   const { people } = useData(), [step, setStep] = useState<'oi' | 'quem' | 'nome' | 'aviso'>('oi'), [who, setWho] = useState<Person | null>(null), [name, setName] = useState('');

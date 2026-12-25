@@ -5,6 +5,7 @@ import { daysUntil } from '../domain/dates';
 import type { Demand } from '../domain/types';
 import { byWhen, isLate, isReady } from '../domain/workflow';
 import { Segmented } from '../ui/kit';
+import { Rise } from '../ui/rise';
 import { DemandRow } from './demands';
 
 export function groups(list: Demand[], today: string, late: (d: Demand) => boolean) {
@@ -20,7 +21,7 @@ export function Agenda() {
   const { me } = useSession(), { demands } = useData(), viewer = me.role === 'acompanha' || me.role === 'aprova', [f, set] = useState<'tudo' | 'minhas' | 'prontas'>('tudo');
   const list = demands.filter(d => (f === 'minhas' ? d.ownerId === me.id || d.askedBy === me.id : f === 'prontas' ? isReady(d) : true));
   return (
-    <main className="page"><div className="bar"><h1>Agenda</h1></div>
+    <main className="page"><Rise text="Agenda" />
       <Segmented label="Filtrar agenda" value={f} onChange={set} options={viewer ? [{ id: 'tudo', text: 'Tudo' }, { id: 'prontas', text: 'Prontas' }] : [{ id: 'tudo', text: 'Tudo' }, { id: 'minhas', text: 'Minhas' }, { id: 'prontas', text: 'Prontas' }]} />
       {list.length ? <DemandGroups key={f} list={list} /> : <p className="none">Nada por aqui.</p>}
     </main>
