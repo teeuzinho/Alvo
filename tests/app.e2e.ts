@@ -116,3 +116,11 @@ test('convite: cria o link, a pessoa abre em outro aparelho e entra com a funç�
   await other.goto('/#convite=quebrado'); await expect(other.getByRole('alert')).toBeVisible(); await ctx.close();
   await page.locator('.who', { hasText: 'Aguardando' }).click(); await page.getByRole('button', { name: 'Cancelar convite' }).click(); await page.getByRole('button', { name: 'Toque de novo para apagar' }).click(); await expect(page.locator('.who', { hasText: 'Aguardando' })).toHaveCount(0);
 });
+
+test('nome nunca é cortado, mesmo com letra larga e em negrito', async ({ page }) => {
+  await enter(page, 'Caio'); await page.addStyleTag({ content: '.rise b{font-weight:900!important;font-stretch:125%;letter-spacing:.01em}' });
+  for (const [w, name] of [[393, 'Samukaa'], [390, 'Maximiliano'], [320, 'Wwwwwwwwwwwwwwwwwwwwwwwwwwwwww'], [430, 'Ana Carolina Fernandes']] as const) {
+    await page.setViewportSize({ width: w, height: 760 }); await page.getByRole('button', { name: 'Você', exact: true }).click(); await page.getByLabel('Seu nome').fill(name); await page.getByRole('button', { name: 'Salvar nome' }).click(); await page.getByRole('button', { name: 'Início', exact: true }).click(); await page.waitForTimeout(1300);
+    expect(await page.evaluate(() => Math.max(...[...document.querySelectorAll('.rise .w')].map(e => e.getBoundingClientRect().right)) - innerWidth)).toBeLessThanOrEqual(-14); await shot(page, `23-nome-${w}`);
+  }
+});
