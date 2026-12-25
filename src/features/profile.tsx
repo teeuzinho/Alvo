@@ -3,6 +3,7 @@ import { useSession } from '../app/session';
 import { actions, useData } from '../data/store';
 import { ROLE_LABEL } from '../domain/workflow';
 import { Avatar, Danger, toast } from '../ui/kit';
+import { playIntro } from './intro';
 import { InviteSheet } from './invite';
 
 export function Profile({ onSwitch }: { onSwitch: (id: string) => void }) {
@@ -15,6 +16,7 @@ export function Profile({ onSwitch }: { onSwitch: (id: string) => void }) {
       {me.admin && <><div className="sec"><h2>Convites</h2></div>
         {waiting.map(p => <button type="button" className="who" style={{ width: '100%', textAlign: 'left' }} key={p.id} onClick={() => setInvite(p.id)}><Avatar person={p} /><div><b>{p.name}</b><small>{ROLE_LABEL[p.role]}</small></div><span className="st">Aguardando</span></button>)}
         <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => setInvite('')}>Convidar pessoa</button></>}
+      {!matchMedia('(prefers-reduced-motion:reduce)').matches && <button type="button" className="btn" style={{ marginTop: 10 }} onClick={playIntro}>Rever a abertura</button>}
       <div className="sec"><h2>Ver como outra pessoa</h2></div><p className="lb">Só nesta versão de teste, para conferir o que cada um enxerga.</p>
       {inside.map(p => <button type="button" className="who" style={{ width: '100%', textAlign: 'left' }} key={p.id} onClick={() => onSwitch(p.id)} aria-current={p.id === me.id || undefined}><Avatar person={p} /><div><b>{p.name}</b><small>{ROLE_LABEL[p.role]}</small></div>{p.id === me.id && <span className="st pronto">Agora</span>}</button>)}
       <div style={{ marginTop: 26 }}><Danger onConfirm={() => { actions.reset(); toast('Exemplo restaurado'); }}>Apagar tudo e voltar ao exemplo</Danger></div>

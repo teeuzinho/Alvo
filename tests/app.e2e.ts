@@ -76,12 +76,21 @@ test('painel do evento muda quando uma demanda avança', async ({ page }) => {
   await page.locator('.nextup .step').click(); await expect(page.locator('.legend')).toContainText('2 fazendo'); await page.locator('.nextup .step').click(); await expect(page.locator('.lead .sr')).toHaveText('4'); await expect(page.locator('.legend')).toContainText('3 prontas');
 });
 
-test('abertura toca uma vez e pode ser pulada', async ({ page }) => {
-  await page.goto('/#intro'); await page.evaluate(() => sessionStorage.clear()); await page.reload();
-  if (test.info().project.name.includes('reduzido')) { await expect(page.locator('.intro')).toHaveCount(0); return; }
-  for (const ms of [250, 400, 500, 900]) { await page.waitForTimeout(ms); await shot(page, `00-intro-${ms}`); }
-  await expect(page.locator('.intro')).toHaveCount(0); await page.reload(); await expect(page.locator('.intro')).toHaveCount(0);
-  await page.evaluate(() => sessionStorage.clear()); await page.reload(); await page.locator('.intro').click(); await expect(page.locator('.intro')).toHaveCount(0, { timeout: 1500 });
+test('abertura: filme inteiro na primeira vez, curto depois, e um toque pula', async ({ page }) => {
+  test.setTimeout(90000); const film = page.locator('.intro');
+  await page.goto('/#intro'); await page.evaluate(() => { sessionStorage.clear(); localStorage.clear(); }); await page.reload();
+  if (test.info().project.name.includes('reduzido')) { await expect(film).toHaveCount(0); return; }
+  await expect(film).not.toHaveClass(/flat/); await page.waitForTimeout(3000); await expect(film).toHaveCount(1); await shot(page, '00-abertura'); await expect(film).toHaveCount(0, { timeout: 25000 });
+  await page.reload(); await expect(film).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.clear()); await page.reload(); await expect(film).toHaveAttribute('style', /-2\.7s/); await film.click(); await expect(film).toHaveCount(0, { timeout: 8000 });
+  await enter(page, 'Caio'); await page.getByRole('button', { name: 'Você', exact: true }).click(); await page.getByRole('button', { name: 'Rever a abertura' }).click(); await expect(film).toHaveCount(1); await film.click(); await expect(film).toHaveCount(0, { timeout: 8000 });
+});
+
+test('abertura funciona sem placa de vídeo', async ({ page }) => {
+  if (test.info().project.name.includes('reduzido')) return;
+  await page.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, k: string, ...a: unknown[]) { return k === 'webgl' ? null : (real as (...x: unknown[]) => unknown).call(this, k, ...a); } as typeof real; });
+  await page.goto('/#intro'); await page.evaluate(() => { sessionStorage.clear(); localStorage.clear(); }); await page.reload();
+  await expect(page.locator('.intro')).toHaveClass(/flat/); await page.waitForTimeout(3500); await shot(page, '00-sem-video'); await expect(page.locator('.intro')).toHaveCount(0, { timeout: 8000 });
 });
 
 test('capa branca continua legível', async ({ page }) => {

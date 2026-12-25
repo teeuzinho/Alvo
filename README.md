@@ -7,6 +7,7 @@ App da equipe para os eventos: cartaz, demandas, prazos e aprovação.
 - `src/domain`: regras (datas, contagem, funções, painel). Sem tela, com testes.
 - `src/data`: dados. O Firebase entra aqui na etapa 2.
 - `src/features`: telas. `src/ui`: componentes e estilo.
+- `src/ui/sky.ts`: a cena da abertura. `node scripts/icone.mjs` refaz os ícones a partir dela.
 - `docs`: direção visual e próximas etapas.
 
 ```

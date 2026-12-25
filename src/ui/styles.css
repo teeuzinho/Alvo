@@ -70,13 +70,19 @@ i.postado{background:#ffffff80}i.pronto{background:#fff}.track i.aprovacao,.lege
 /* marca: o sol nascendo no horizonte, em cima do nome */
 .mark{display:inline-grid;justify-items:center;font-weight:700;letter-spacing:-.055em;line-height:1}.word{display:flex}.word>span{display:inline-block;overflow:hidden;padding:.06em .035em .2em 0;margin-bottom:-.1em}.mark b{display:block;font-weight:inherit}
 .sky{width:1.9em;height:auto;margin-bottom:.1em}.sky circle{fill:#ffb37a}.sky path{fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round}
-.intro{position:fixed;inset:0;z-index:50;width:100%;display:grid;place-content:center;justify-items:center;gap:10px;background:#0c0b10;color:#fff;font-size:min(18.5vw,104px);overflow:hidden;transition:none}.intro:not(:disabled):active{transform:none}
-.intro small{font-size:17px;font-weight:500;color:var(--sub);letter-spacing:0;animation:in-up .7s 1.45s var(--ease) both}
-.intro .word b{animation:rise .75s var(--ease) both;animation-delay:calc(.8s + var(--i)*55ms)}@keyframes rise{from{transform:translateY(125%)}}
-.intro .sky path{transform-origin:80px 48px;animation:dawn .7s .1s var(--ease) both}@keyframes dawn{from{transform:scaleX(0);opacity:0}}
-.intro .sky circle{animation:up 1.25s .45s var(--ease) both}@keyframes up{from{transform:translateY(36px)}}
-.pulse{position:absolute;left:50%;top:50%;width:60vmax;height:60vmax;margin:-30vmax;border-radius:50%;background:radial-gradient(closest-side,#ff8a4c,#c3365f 45%,transparent);animation:sun 1.9s .42s var(--ease) both;z-index:-1}@keyframes sun{from{transform:scale(0);opacity:0}30%{opacity:.95}to{transform:scale(1.5);opacity:.5}}
-.intro.out{animation:leave .62s var(--ease) both}@keyframes leave{to{opacity:0;transform:scale(1.12)}}
+/* abertura: o canvas faz a cena; aqui ficam o nome, as faixas de cinema e a saída */
+.intro{position:fixed;inset:0;z-index:50;width:100%;background:#050409;color:#fff;overflow:hidden;transition:none;--cine:cubic-bezier(.16,.84,.24,1)}.intro:not(:disabled):active{transform:none}
+.intro canvas{position:absolute;inset:0;width:100%;height:100%}
+.intro.flat canvas{display:none}.intro.flat{background:radial-gradient(60vmax 34vmax at 50% 41%,#ff9a56,#b3345a 38%,#25143a 70%,#050409)}
+.matte{position:absolute;left:0;right:0;top:0;height:9.5%;background:#000;animation:matte 1.3s var(--from) var(--cine) both}.matte.low{top:auto;bottom:0;--y:100%}@keyframes matte{from{transform:translateY(var(--y,-100%))}}
+.title{position:absolute;left:0;right:0;top:51%;display:grid;justify-items:center;gap:12px;font-size:min(17.5vw,112px,22vh)}
+.cast{display:flex;font-weight:700;letter-spacing:-.05em;line-height:1.15;animation:settle 3.2s calc(var(--from) + 2s) var(--cine) both}@keyframes settle{from{transform:scale(1.12)}}
+.cast b{font-weight:inherit;padding-right:.05em;margin-right:-.05em;background:linear-gradient(#fff 22%,#ffd9b8 58%,#f29a68);-webkit-background-clip:text;background-clip:text;color:transparent;animation:cast 1.9s calc(var(--from) + 2.15s + var(--near)*85ms) var(--cine) both}
+@keyframes cast{from{opacity:0;transform:translate(calc(var(--far)*.13em),.1em);filter:blur(14px)}55%{filter:blur(0)}}
+.intro small{font-size:17px;font-weight:500;color:#ffe6d3d9;animation:in-fade 1.3s calc(var(--from) + 3.3s) both}
+.intro.out .title{animation:part .7s var(--ease) both}@keyframes part{to{opacity:0;transform:scale(1.14)}}
+.intro.out .matte{animation:open-matte .7s var(--ease) both}@keyframes open-matte{to{transform:translateY(var(--y,-100%))}}
+.intro.out{animation:leave .55s .35s ease-in both}@keyframes leave{to{opacity:0}}
 .ask{padding:18px;margin-bottom:10px;animation:in-up .55s var(--ease) both}.ask h3{font-size:21px;margin-bottom:5px}.ask p{color:var(--sub);font-size:15px;margin-bottom:14px}.ask a{color:#fff}
 .none{color:var(--sub);padding:22px 0;text-align:center;border-top:.5px solid var(--line)}
 
