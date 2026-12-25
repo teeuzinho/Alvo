@@ -2,10 +2,11 @@
 
 App da equipe para os eventos: cartaz, demandas, prazos e aprovação.
 
-**Versão de teste.** Pessoas e eventos são inventados e os dados ficam só no aparelho de quem abre.
+No site publicado, a equipe entra com a conta do Google e os dados ficam no Firebase, protegidos por `firestore.rules`.
+Com `?demo` no fim do endereço, abre um exemplo com pessoas e eventos inventados, só no aparelho.
 
 - `src/domain`: regras (datas, contagem, funções, painel). Sem tela, com testes.
-- `src/data`: dados. O Firebase entra aqui na etapa 2.
+- `src/data`: dados. `cloud.ts` fala com o Firebase e só é baixado no site publicado; `diff.ts` manda só o que mudou.
 - `src/features`: telas. `src/ui`: componentes e estilo.
 - `src/ui/sky.ts`: a cena da abertura. `node scripts/icone.mjs` refaz os ícones a partir dela.
 - `docs`: direção visual e próximas etapas.
@@ -14,8 +15,12 @@ App da equipe para os eventos: cartaz, demandas, prazos e aprovação.
 npm ci
 npm run dev          # abrir no computador
 npm test             # regras
+npm run test:nuvem   # regras de acesso, no simulador do Firebase (pede Java 25)
 npm run test:visual  # uso real, acessibilidade e fotos das telas (depois de npm run build)
 ```
 
 A cada envio para `main`, o GitHub testa e publica. Em Settings > Pages, escolha **GitHub Actions** uma vez.
 O nome do app fica em `src/domain/brand.ts`.
+
+`firestore.rules` é copiado à mão no console do Firebase. O código de dono de verdade nunca entra no repositório.
+Dependência `firebase`: login, banco ao vivo e funcionamento sem internet; refazer isso à mão seria maior e menos seguro.
