@@ -131,3 +131,4 @@ dialog[open]{animation:sheet .5s var(--ease)}@keyframes sheet{from{transform:tra
 
 .code{margin:0 0 18px;padding:14px 18px;border-radius:var(--r-s);background:var(--fill);color:var(--sub);font-size:15px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 .lb.bad{color:var(--bad)}
+.hello.wait{justify-content:center}.hello.wait h1{margin-bottom:14px}.hello.wait form{margin-top:4px}

@@ -10,6 +10,8 @@ import { addDays, toIso } from '../domain/dates';
 import { buildDemands, PATTERNS } from '../domain/patterns';
 import type { AppData, EventItem, Status } from '../domain/types';
 
+export const COVERS = [virada, congresso, vigilia];
+
 /** Pessoas e eventos inventados, só para mostrar o app em uso. Nomes reais nunca entram no código. */
 export function sample(now = new Date()): AppData {
   const today = toIso(now);
@@ -39,5 +41,5 @@ export function sample(now = new Date()): AppData {
     { id: id(), eventId: 'virada', title: 'Carrossel do que levar', kind: 'carrossel', date: addDays(today, 3), time: '12:00', status: 'fazer', ownerId: 'otavio', askedBy: 'livia', note: 'Cinco telas: roupa branca, família, água, Bíblia e convidado.', link: '' },
     { id: id(), eventId: 'congresso', title: 'Fotos do último congresso', kind: 'foto', date: addDays(today, 6), time: '18:00', status: 'fazendo', ownerId: 'otavio', askedBy: 'caio', note: '', link: '' },
   );
-  return { people, events, demands };
+  return { people, invites: [], events, demands };
 }

@@ -1,4 +1,5 @@
-import { inviteLink, readInvite } from '../src/domain/invite';
+import { diff } from '../src/data/diff';
+import { codeLink, inviteCode, inviteLink, readCode, readInvite } from '../src/domain/invite';
 import { describe, expect, it } from 'vitest';
 import { addDays, countdown, hour, isIso, relativeDay } from '../src/domain/dates';
 import { buildDemands, moveWithEvent, PATTERNS } from '../src/domain/patterns';
@@ -103,5 +104,21 @@ describe('convite', () => {
   it('recusa link cortado ou alterado', () => {
     expect(readInvite('')).toBeNull(); expect(readInvite('#intro')).toBeNull();
     for (const h of ['#convite=', '#convite=%%', hash(['a', 'Bia', 'dono']), hash(['a', ' ', 'pede']), hash(['../x', 'Bia', 'pede']), hash({})]) expect(readInvite(h)).toBe('invalido');
+  });
+});
+
+describe('gravações no banco', () => {
+  const ev1: EventItem = { id: 'e', name: 'A', date: '2027-01-01', time: '19:00', place: '', cover: 'c', soft: 's', lead: 2, roles: {} };
+  const base = { people: [], invites: [], events: [ev1], demands: [{ ...one({}), id: 'd', adjust: 'x' }] };
+  it('manda só o que mudou', () => {
+    expect(diff(base, base)).toEqual([]);
+    expect(diff(base, { ...base, events: [{ ...ev1, name: 'B' }] })).toEqual([{ do: 'update', at: ['events', 'e'], data: { name: 'B' } }]);
+    expect(diff(base, { ...base, events: [{ ...ev1, cover: 'z' }] })).toEqual([{ do: 'update', at: ['covers', 'e'], data: { cover: 'z' } }]);
+    const { adjust: _, ...d } = base.demands[0]!; expect(diff(base, { ...base, demands: [d] })).toEqual([{ do: 'update', at: ['demands', 'd'], data: { adjust: undefined } }]);
+    expect(diff(base, { ...base, events: [], demands: [] }).map(o => o.do)).toEqual(['delete', 'delete', 'delete']);
+  });
+  it('código de convite é longo, único e lido de volta', () => {
+    const a = inviteCode(); expect(a).toMatch(/^[\w-]{22}$/); expect(a).not.toBe(inviteCode());
+    expect(readCode(new URL(codeLink(a, 'https://x.io/#velho')).hash)).toEqual({ code: a, owner: false }); expect(readCode('#dono=' + a)?.owner).toBe(true); expect(readCode('#convite=curto')).toBeNull();
   });
 });

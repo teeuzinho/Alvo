@@ -55,7 +55,7 @@ export function DemandSheet({ id, onClose }: { id: string; onClose: () => void }
 function DemandDetail({ d, onClose }: { d: Demand; onClose: () => void }) {
   const { me, today } = useSession(), { people } = useData(), { event, steps, may, set } = useStatus(d), [edit, setEdit] = useState(false);
   if (!event) return null;
-  const work = can.work(me, event, d), name = (id: string) => people.find(p => p.id === id)?.name ?? 'Sem responsável';
+  const work = can.work(me, event, d), name = (id: string) => people.find(p => p.id === id)?.name ?? 'Saiu da equipe';
   if (edit) return <DemandForm demand={d} onClose={onClose} />;
   return (
     <Sheet title={d.title} onClose={onClose}>

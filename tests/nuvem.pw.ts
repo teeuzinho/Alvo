@@ -1,0 +1,43 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+// O app inteiro contra o simulador do Firebase, com duas pessoas em aparelhos diferentes.
+const errors: string[] = [];
+async function phone(browser: Browser, who: string, hash = ''): Promise<Page> {
+  const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  page.on('pageerror', e => errors.push(`${who}: ${e.message}`));
+  await page.addInitScript(() => sessionStorage.setItem('daybreak-intro', '1')); await page.goto(`/?emulador=${who}${hash}`); return page;
+}
+const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/telas/nuvem/${name}.png` });
+const healthy = async (page: Page) => { await page.waitForTimeout(600); expect((await new AxeBuilder({ page }).disableRules(['color-contrast']).analyze()).violations.map(v => v.id)).toEqual([]); };
+const day = (n: number) => { const d = new Date(Date.now() + n * 864e5); return d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); };
+const tab = (p: Page, n: string) => p.getByRole('button', { name: n, exact: true }).click();
+
+test('do primeiro acesso à saída da equipe', async ({ browser }) => {
+  test.setTimeout(150000);
+  const out = await phone(browser, 'curioso'); await expect(out.getByRole('button', { name: 'Entrar com o Google' })).toBeVisible({ timeout: 20000 }); await healthy(out); await shot(out, '01-entrar');
+  await out.getByRole('button', { name: 'Entrar com o Google' }).click(); await expect(out.getByRole('heading', { name: 'Falta o convite' })).toBeVisible(); await healthy(out); await shot(out, '02-sem-convite');
+
+  const ana = await phone(browser, 'ana', '#dono=TROQUE-PELO-CODIGO-DE-DONO'); await ana.getByRole('button', { name: 'Entrar com o Google' }).click();
+  await ana.getByLabel('Seu nome').fill('Ana'); await healthy(ana); await shot(ana, '03-nome'); await ana.getByRole('button', { name: 'Entrar na equipe' }).click();
+  await expect(ana.getByText('Nenhum evento em cartaz')).toBeVisible(); expect(ana.url()).not.toContain('dono'); await shot(ana, '04-vazio');
+  await ana.getByRole('button', { name: 'Novo evento' }).click(); await ana.getByLabel('Capa do evento').setInputFiles('src/assets/congresso.jpg'); await ana.getByLabel('Nome do evento').fill('Congresso'); await ana.getByLabel('Dia', { exact: true }).fill(day(12));
+  await ana.getByRole('button', { name: 'Colocar em cartaz' }).click(); await expect(ana.getByRole('heading', { level: 1, name: 'Congresso' })).toBeVisible(); await ana.waitForTimeout(1500); await ana.reload(); await expect(ana.locator('.poster')).toHaveCount(1);
+
+  await tab(ana, 'Você'); await ana.getByRole('button', { name: 'Convidar pessoa' }).click(); await ana.getByLabel('Nome da pessoa').fill('Bia'); await ana.getByLabel('O que ela faz').selectOption('pede'); await ana.getByRole('button', { name: 'Criar convite' }).click();
+  const hash = new URL((await ana.locator('.code').textContent())!).hash; expect(hash).toMatch(/^#convite=[\w-]{22}$/); await shot(ana, '05-convite'); await ana.getByRole('button', { name: 'Fechar' }).click(); await expect(ana.getByText('Aguardando')).toBeVisible();
+
+  const bia = await phone(browser, 'bia', hash); await expect(bia.getByText('Oi, Bia!')).toBeVisible({ timeout: 20000 }); await shot(bia, '06-bia'); await bia.getByRole('button', { name: 'Entrar com o Google' }).click(); await expect(bia.getByLabel('Seu nome')).toHaveValue('Bia'); await bia.getByRole('button', { name: 'Entrar na equipe' }).click();
+  await expect(bia.locator('.poster')).toHaveCount(1); await expect(bia.getByRole('button', { name: 'Novo evento' })).toHaveCount(0); await expect(ana.getByText('Aguardando')).toHaveCount(0); await expect(ana.locator('.who', { hasText: 'Bia' })).toBeVisible(); await healthy(ana); await shot(ana, '07-equipe');
+
+  const again = await phone(browser, 'penetra', hash); await expect(again.getByText('já foi usado')).toBeVisible({ timeout: 20000 });
+
+  await bia.getByRole('button', { name: 'Pedir uma demanda' }).click(); await bia.getByLabel('O que precisa?').fill('Convite dos visitantes'); await bia.getByLabel('Dia do post').fill(day(3)); await bia.getByRole('button', { name: 'Criar demanda' }).click();
+  await tab(ana, 'Cartaz'); const row = ana.locator('.row', { hasText: 'Convite dos visitantes' }); await expect(row).toBeVisible(); await row.locator('.step').click();
+  await expect(bia.locator('.row', { hasText: 'Convite dos visitantes' })).toContainText('Fazendo'); await shot(bia, '08-ao-vivo');
+
+  await tab(ana, 'Você'); await ana.locator('.who', { hasText: 'Bia' }).click(); await ana.getByLabel('Função habitual').selectOption('acompanha'); await expect(bia.getByRole('button', { name: 'Pedir uma demanda' })).toHaveCount(0);
+  await ana.getByRole('button', { name: 'Tirar da equipe' }).click(); await ana.getByRole('button', { name: 'Toque de novo para apagar' }).click(); await expect(bia.getByRole('heading', { name: 'Falta o convite' })).toBeVisible();
+  await ana.getByRole('button', { name: 'Sair da conta' }).click(); await expect(ana.getByRole('button', { name: 'Entrar com o Google' })).toBeVisible({ timeout: 20000 });
+  expect(errors).toEqual([]);
+});

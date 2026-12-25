@@ -1,0 +1,45 @@
+import { useEffect, useState } from 'react';
+import { door, useAccount, type Pass } from '../data/account';
+import { BRAND } from '../domain/brand';
+import { readCode } from '../domain/invite';
+import { Mark } from './intro';
+import { Hello } from './onboarding';
+
+const PASS = { usado: 'Este convite já foi usado. Se você já entrou antes, use a mesma conta.', venceu: 'Este convite venceu. Peça outro link.', invalido: 'Este convite não existe mais. Peça outro link.' };
+const why = (e: unknown) => {
+  const code = (e as { code?: string }).code ?? '';
+  if (/popup-closed|cancelled-popup|user-cancelled/.test(code)) return '';
+  if (/popup-blocked/.test(code)) return 'O navegador bloqueou a janela do Google. Toque de novo e permita.';
+  if (/network|unavailable/.test(code)) return 'Sem internet. Tente de novo.';
+  if (/unauthorized-domain/.test(code)) return 'Falta autorizar este site no Firebase (domínios autorizados).';
+  if (/operation-not-allowed|configuration-not-found/.test(code)) return 'Falta ligar o Google no Firebase (Authentication).';
+  if (/permission-denied/.test(code)) return 'Este link não vale mais. Peça outro.';
+  return `Não deu certo${code ? ` (${code})` : ''}. Tente de novo.`;
+};
+
+/** Porta do site da equipe: conta do Google, depois convite. Só passa quem está na equipe. */
+export function Gate() {
+  const account = useAccount(), [key, setKey] = useState(() => readCode(location.hash)), [pass, setPass] = useState<Pass | null>(null), [name, setName] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  useEffect(() => { const f = () => { const k = readCode(location.hash); if (k) { setPass(null); setKey(k); } }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const ready = account.kind === 'fora' || account.kind === 'semlugar', guest = pass && typeof pass === 'object' ? pass.name : '';
+  useEffect(() => { if (!ready || !key || key.owner || pass) return; let on = true; door.current?.look(key.code).then(p => on && setPass(p), e => on && setError(why(e))); return () => { on = false; }; }, [ready, key, pass]);
+  useEffect(() => { if (account.kind === 'semlugar') setName(n => n || guest || account.name); }, [account, guest]);
+  const run = async (f?: () => Promise<void>) => { if (!f) return; setBusy(true); setError(''); try { await f(); } catch (e) { setError(why(e)); } finally { setBusy(false); } };
+  const alert = error || (typeof pass === 'string' ? PASS[pass] : ''), note = alert && <p role="alert" className="lb bad">{alert}</p>;
+
+  if (account.kind === 'carregando') return <main className="hello wait" aria-busy="true"><h1 aria-label={BRAND.name}><Mark /></h1><p role="status">Abrindo…</p></main>;
+  if (account.kind === 'erro') return <main className="hello wait"><h1>Quase lá</h1><p role="alert">{account.text}</p><button type="button" className="btn solid" onClick={() => location.reload()}>Tentar de novo</button></main>;
+  if (account.kind === 'fora') return (
+    <Hello>{guest ? <p><b style={{ color: 'var(--ink)' }}>Oi, {guest}!</b> Seu lugar na equipe do {BRAND.team} está pronto. Entre com a sua conta do Google.</p> : <p>Os eventos do {BRAND.team}, do primeiro pedido ao último post.</p>}{note}
+      <button type="button" className="btn solid" disabled={busy} onClick={() => run(door.current?.signIn)}>{busy ? 'Entrando…' : 'Entrar com o Google'}</button></Hello>
+  );
+  if (account.kind === 'semlugar' && key && (key.owner || guest)) return (
+    <main className="hello wait"><h1>Como te chamamos?</h1><p>É o nome que a equipe vai ver.</p>
+      <form onSubmit={e => { e.preventDefault(); const n = name.trim(); if (n) void run(() => door.current!.join(n, key.code, key.owner)); }}><label className="f">Seu nome<input value={name} maxLength={30} onChange={e => setName(e.target.value)} autoComplete="off" /></label>{note}<button className="btn solid" disabled={busy || !name.trim()}>{busy ? 'Entrando…' : 'Entrar na equipe'}</button></form>
+    </main>
+  );
+  return (
+    <main className="hello wait"><h1>Falta o convite</h1><p>{account.kind === 'semlugar' && account.email ? `${account.email} ainda não está na equipe.` : 'Esta conta ainda não está na equipe.'} Peça o link de convite a quem administra e abra neste aparelho.</p>{note}
+      <button type="button" className="btn" onClick={() => void door.current?.signOut()}>Usar outra conta</button></main>
+  );
+}

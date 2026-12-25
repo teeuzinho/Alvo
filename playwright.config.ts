@@ -19,12 +19,12 @@ const launchOptions = executablePath ? { executablePath } : {};
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: '**/*.e2e.ts',
+  testMatch: process.env.NUVEM ? '**/*.pw.ts' : '**/*.e2e.ts',
   reporter: 'list',
   webServer: { command: 'npm run preview', url: 'http://localhost:4173', reuseExistingServer: false },
   use: { baseURL: 'http://localhost:4173', browserName: 'chromium', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', launchOptions },
   projects: [
     { name: 'iphone', use: { ...iphone } },
-    { name: 'iphone-movimento-reduzido', use: { ...iphone, contextOptions: { reducedMotion: 'reduce' } } },
+    ...(process.env.NUVEM ? [] : [{ name: 'iphone-movimento-reduzido', use: { ...iphone, contextOptions: { reducedMotion: 'reduce' as const } } }]),
   ],
 });

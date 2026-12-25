@@ -9,7 +9,9 @@
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:visual": "playwright test"
+    "test:visual": "playwright test",
+    "test:nuvem": "npx -y firebase-tools@16.0.1 emulators:exec --project demo-daybreak --only auth,firestore \"vitest run tests/regras.test.ts\"",
+    "test:nuvem:app": "NUVEM=1 npx -y firebase-tools@16.0.1 emulators:exec --project demo-daybreak --only auth,firestore \"playwright test\""
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -22,6 +24,7 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
+    "firebase": "13.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

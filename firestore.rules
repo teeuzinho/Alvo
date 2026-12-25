@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function at(col, id) { return /databases/$(db)/documents/$(col)/$(id); }
+    function signed() { return request.auth != null; }
+    function inTeam() { return signed() && exists(at('members', request.auth.uid)); }
+    function me() { return get(at('members', request.auth.uid)).data; }
+    function admin() { return inTeam() && me().admin == true; }
+    function isRole(r) { return r in ['produz', 'pede', 'aprova', 'acompanha']; }
+    function text(v, max) { return v is string && v.size() <= max; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /members/{id} {
+      function ok(d) {
+        return d.keys().hasOnly(['name', 'role', 'admin', 'notify', 'invite']) && d.keys().hasAll(['name', 'role', 'admin', 'notify'])
+          && text(d.name, 30) && d.name.size() > 0 && isRole(d.role) && d.admin is bool && d.notify is bool;
+      }
+      function owner(d) {
+        return d.admin == true && d.invite == 'TROQUE-PELO-CODIGO-DE-DONO'
+          && !exists(at('setup', 'owner')) && getAfter(at('setup', 'owner')).data.uid == id;
+      }
+      function invited(d) {
+        let v = get(at('invites', d.invite)).data;
+        return d.admin == false && d.role == v.role && v.usedBy == null && v.expires > request.time
+          && getAfter(at('invites', d.invite)).data.usedBy == id;
+      }
+      allow get: if signed() && (request.auth.uid == id || inTeam());
+      allow list: if inTeam();
+      allow create: if signed() && request.auth.uid == id && ok(request.resource.data) && request.resource.data.invite is string
+        && (owner(request.resource.data) || invited(request.resource.data));
+      allow update: if ok(request.resource.data)
+        && ((admin() && changed().hasOnly(['name', 'role', 'notify'])) || (inTeam() && request.auth.uid == id && changed().hasOnly(['name'])));
+      allow delete: if admin() && request.auth.uid != id;
+    }
+
+    match /setup/owner {
+      allow create: if signed() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid
+        && getAfter(at('members', request.auth.uid)).data.admin == true;
+    }
+
+    // O codigo tem 128 bits: quem nao recebeu o link nao tem como adivinhar.
+    match /invites/{code} {
+      allow get: if true;
+      allow list, delete: if admin();
+      allow create: if admin() && code.size() >= 20
+        && request.resource.data.keys().hasOnly(['name', 'role', 'by', 'usedBy', 'expires'])
+        && text(request.resource.data.name, 30) && isRole(request.resource.data.role) && request.resource.data.by == request.auth.uid
+        && request.resource.data.usedBy == null && request.resource.data.expires is timestamp
+        && request.resource.data.expires < request.time + duration.value(8, 'd');
+      allow update: if signed() && resource.data.usedBy == null && resource.data.expires > request.time
+        && changed().hasOnly(['usedBy']) && request.resource.data.usedBy == request.auth.uid
+        && !exists(at('members', request.auth.uid)) && getAfter(at('members', request.auth.uid)).data.invite == code;
+    }
+
+    match /events/{id} {
+      function ok(d) {
+        return d.keys().hasOnly(['name', 'date', 'time', 'place', 'lead', 'roles']) && text(d.name, 40) && d.name.size() > 0
+          && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && text(d.time, 5) && text(d.place, 40) && d.lead is int && d.roles is map;
+      }
+      allow read: if inTeam();
+      allow create, update: if admin() && ok(request.resource.data);
+      allow delete: if admin();
+    }
+
+    match /covers/{id} {
+      allow read: if inTeam();
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['cover', 'soft'])
+        && request.resource.data.cover.matches('data:image/.*') && request.resource.data.soft.matches('data:image/.*');
+      allow delete: if admin();
+    }
+
+    match /demands/{id} {
+      function ok(d) {
+        return d.keys().hasOnly(['eventId', 'title', 'kind', 'date', 'time', 'status', 'ownerId', 'askedBy', 'note', 'link', 'offset', 'adjust'])
+          && text(d.title, 80) && d.title.size() > 0 && d.kind in ['arte', 'video', 'carrossel', 'foto']
+          && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && text(d.time, 5) && text(d.note, 600) && text(d.link, 2000)
+          && (d.link == '' || d.link.matches('https://.*')) && text(d.ownerId, 128)
+          && d.status in ['fazer', 'fazendo', 'aprovacao', 'pronto', 'postado'] && text(d.get('adjust', ''), 300);
+      }
+      function roles(d) { return getAfter(at('events', d.eventId)).data.roles; }
+      function role(d) { return roles(d).get(request.auth.uid, me().role); }
+      function works(d) { return me().admin == true || role(d) == 'produz' || (role(d) == 'pede' && d.ownerId == request.auth.uid); }
+      function ready(s) { return s in ['pronto', 'postado']; }
+      // Com alguem aprovando no evento, nada fica pronto sem o sim dessa pessoa.
+      function skips() { return ready(request.resource.data.status) && !ready(resource.data.status) && 'aprova' in roles(resource.data).values(); }
+      function approves() {
+        return role(resource.data) == 'aprova' && resource.data.status == 'aprovacao'
+          && request.resource.data.status in ['pronto', 'fazendo'] && changed().hasOnly(['status', 'adjust']);
+      }
+      allow read: if inTeam();
+      allow create: if inTeam() && ok(request.resource.data) && request.resource.data.askedBy == request.auth.uid && request.resource.data.status == 'fazer'
+        && (me().admin == true || role(request.resource.data) in ['produz', 'pede']);
+      allow update: if inTeam() && ok(request.resource.data) && !changed().hasAny(['eventId', 'askedBy'])
+        && (approves() || (works(resource.data) && !skips()) || (resource.data.askedBy == request.auth.uid && role(resource.data) in ['produz', 'pede'] && !changed().hasAny(['status'])));
+      allow delete: if inTeam() && (me().admin == true || works(resource.data) || (resource.data.askedBy == request.auth.uid && role(resource.data) == 'pede'));
+    }
+  }
+}

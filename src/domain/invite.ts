@@ -1,13 +1,21 @@
 import type { Person, Role } from './types';
 
 /**
- * Convite por link. Nesta versão, nome e função viajam dentro do próprio link, sem segredo nenhum:
- * serve para testar o caminho. Na etapa 2 o link leva só um código de uso único e a função
- * é conferida no servidor, então mexer no link não dá acesso a ninguém.
+ * Convite por link. No site da equipe o link leva só um código de uso único; nome e função ficam no banco,
+ * e as regras conferem tudo. No exemplo (?demo) não há banco: nome e função viajam dentro do próprio link.
  */
 const ROLES: Role[] = ['produz', 'pede', 'aprova', 'acompanha'];
 const KEY = 'convite=';
 export const notifies = (r: Role) => r === 'produz' || r === 'pede';
+
+/** Código impossível de adivinhar: 128 bits sorteados pelo aparelho. */
+export const inviteCode = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const codeLink = (code: string, base: string) => `${base.split('#')[0]}#${KEY}${code}`;
+/** Lê #convite=codigo ou #dono=codigo (só na primeira configuração). */
+export function readCode(hash: string): { code: string; owner: boolean } | null {
+  const m = /^#(convite|dono)=([\w-]{20,60})$/.exec(hash);
+  return m ? { code: m[2]!, owner: m[1] === 'dono' } : null;
+}
 
 export function inviteLink(p: Person, base: string): string {
   const bytes = new TextEncoder().encode(JSON.stringify([p.id, p.name, p.role]));

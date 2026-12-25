@@ -18,7 +18,9 @@ export async function readCover(file: File): Promise<{ cover: string; soft: stri
     const big = paint(img, Math.max(1, Math.round(img.naturalWidth * k)), Math.max(1, Math.round(img.naturalHeight * k)));
     const soft = [[72, 96], [36, 48], [18, 24], [9, 12], [18, 24], [36, 48], [72, 96]].reduce<HTMLCanvasElement>((c, [w = 1, h = 1]) => paint(c, w, h), big);
     calm(soft);
-    return { cover: big.toDataURL('image/jpeg', .8), soft: soft.toDataURL('image/jpeg', .8) };
+    // O banco aceita até 1 MB por documento.
+    let cover = ''; for (const q of [.8, .65, .5, .35]) { cover = big.toDataURL('image/jpeg', q); if (cover.length < 850_000) break; }
+    return { cover, soft: soft.toDataURL('image/jpeg', .8) };
   } finally { URL.revokeObjectURL(url); }
 }
 /** Cinco cores que representam a capa, bem diferentes entre si. */

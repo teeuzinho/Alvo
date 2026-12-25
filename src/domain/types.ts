@@ -9,8 +9,8 @@ export interface Person {
   role: Role;
   admin: boolean;
   notify: boolean;
-  /** Recebeu o convite e ainda não entrou. */
-  invited?: boolean;
+  /** Só em convites: passou do prazo sem ser usado. */
+  expired?: boolean;
 }
 
 export interface EventItem {
@@ -55,6 +55,8 @@ export interface Pattern {
 
 export interface AppData {
   people: Person[];
+  /** Quem foi convidado e ainda não entrou. */
+  invites: Person[];
   events: EventItem[];
   demands: Demand[];
 }
