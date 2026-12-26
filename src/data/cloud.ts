@@ -1,12 +1,10 @@
 import { initializeApp } from 'firebase/app';
 import { browserLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, deleteField, doc, getDocFromServer, getDocsFromServer, limit, orderBy, serverTimestamp, initializeFirestore, memoryLocalCache, onSnapshot, persistentLocalCache, persistentMultipleTabManager, query, Timestamp, where, writeBatch, clearIndexedDbPersistence, terminate, type Unsubscribe } from 'firebase/firestore';
-import { toIso } from '../domain/dates';
 import { notifies } from '../domain/invite';
-import { PASS_DAYS } from '../domain/scale';
 import { unpackLinks } from '../domain/refs';
-import type { AppData, CrewPerson, Demand, EventItem, Note, Person, Role, Row, Shift, Table } from '../domain/types';
-import { door, setAccount, setCrewOn, setExtras } from './account';
+import type { Answer, AppData, CrewPerson, Demand, EventItem, JoinRequest, Note, Person, Role, Row, Shift, Table } from '../domain/types';
+import { door, setAccount, setCrewOn, setExtras, setJoinOn } from './account';
 import { media, type Art } from './media';
 import { diff } from './diff';
 import { firebaseConfig } from './firebase';
@@ -37,7 +35,6 @@ export function startCloud(onFail: (text: string) => void) {
         if (op.do === 'delete') batch.delete(ref);
         else if (op.do === 'update') batch.update(ref, Object.fromEntries(Object.entries(op.data).map(([k, v]) => [k, v === undefined ? deleteField() : v])));
         else if (op.at[0] === 'notes') batch.set(ref, { ...op.data, at: serverTimestamp() });
-        else if (op.at[0] === 'passes') batch.set(ref, { by: inside, expires: Timestamp.fromMillis(Date.now() + PASS_DAYS * 864e5) });
         else batch.set(ref, op.at[0] === 'invites' ? { ...op.data, by: inside, usedBy: null, expires: Timestamp.fromMillis(Date.now() + DAYS * 864e5) } : Object.fromEntries(Object.entries(op.data).filter(([, v]) => v !== undefined)));
       }
       // Sem internet a gravação espera e segue sozinha depois; recusada, o banco devolve a tela ao que era.
@@ -63,6 +60,7 @@ export function startCloud(onFail: (text: string) => void) {
     else listen('members', docs => ({ people: docs.map(d => { const { name, role, admin: a, notify } = d.data as Person; return { id: d.id, name, role, admin: a, notify }; }).sort((a, b) => Number(b.admin) - Number(a.admin) || a.name.localeCompare(b.name)) }));
     listen('events', docs => { events = docs.map(d => ({ ...(d.data as Bare), id: d.id })); return merge(); });
     listen('covers', docs => { covers = new Map(docs.map(d => [d.id, d.data as { cover: string; soft: string }])); return merge(); });
+    stops.push(onSnapshot(crewOnly ? query(collection(db, 'answers'), where('uid', '==', uid)) : collection(db, 'answers'), s => { setJoinOn(true); receive({ answers: s.docs.map(d => ({ ...(d.data() as Answer), id: d.id })) }); }, e => { if (inside === uid && e.code === 'permission-denied') setJoinOn(false); }));
     if (crewOnly) { setCrewOn(true); setExtras(false); listen('crew', crewDocs); listen('shifts', shiftDocs, query(collection(db, 'shifts'), where('ready', '==', true))); return; }
     listen('demands', docs => ({ demands: docs.map(d => ({ ...(d.data as Demand), ...unpackLinks((d.data as Demand).link), id: d.id })) }));
     const extra = <T,>(q: Parameters<typeof query>[0], take: (docs: T[]) => Partial<AppData>) => stops.push(onSnapshot(q, s => { setExtras(true); receive(take(s.docs.map(d => ({ ...(d.data({ serverTimestamps: 'estimate' }) as object), id: d.id })) as T[])); }, e => { if (inside === uid && e.code === 'permission-denied') setExtras(false); }));
@@ -83,18 +81,27 @@ export function startCloud(onFail: (text: string) => void) {
   };
   function watchInvites(on: boolean) {
     if (on === admin) return; admin = on; stopInvites?.(); stopInvites = null;
-    if (on) { const stopPasses = onSnapshot(collection(db, 'passes'), s => receive({ passes: s.docs.map(d => ({ id: d.id, expires: toIso((d.data().expires as Timestamp).toDate()) })).filter(p => p.expires >= toIso(new Date())) }), () => {}); const stopList = onSnapshot(query(collection(db, 'invites'), where('usedBy', '==', null)), s => receive({ invites: s.docs.map(d => { const v = d.data() as { name: string; role: Role; expires: Timestamp }; return { id: d.id, name: v.name, role: v.role, admin: false, notify: notifies(v.role), ...(v.expires.toMillis() < Date.now() ? { expired: true } : {}) }; }) }), () => {}); stopInvites = () => { stopPasses(); stopList(); }; }
+    if (on) { const stopPasses = onSnapshot(query(collection(db, 'requests'), orderBy('at')), s => receive({ requests: s.docs.map(d => { const r = d.data() as JoinRequest; return { id: d.id, name: r.name, email: r.email }; }) }), () => {}); const stopSignup = onSnapshot(doc(db, 'setup', 'signup'), s => receive({ signupClosed: s.data()?.closed === true }), () => {}); const stopList = onSnapshot(query(collection(db, 'invites'), where('usedBy', '==', null)), s => receive({ invites: s.docs.map(d => { const v = d.data() as { name: string; role: Role; expires: Timestamp }; return { id: d.id, name: v.name, role: v.role, admin: false, notify: notifies(v.role), ...(v.expires.toMillis() < Date.now() ? { expired: true } : {}) }; }) }), () => {}); stopInvites = () => { stopPasses(); stopSignup(); stopList(); }; }
   }
 
-  let stopMe: Unsubscribe | null = null;
+  /** Conta que ainda não é do time: acompanha o próprio pedido, para a porta abrir sozinha depois do sim. */
+  function waiting(user: User): Unsubscribe {
+    let asked: boolean | null = null, closed: boolean | null = null, invited = false;
+    const tell = () => { if (invited || (asked !== null && closed !== null)) setAccount({ kind: 'semlugar', email: user.email ?? '', name: user.displayName?.split(' ')[0] ?? '', ask: invited ? 'convite' : asked ? 'esperando' : closed ? 'fechado' : 'aberto' }); };
+    const old = () => { invited = true; tell(); };
+    const a = onSnapshot(doc(db, 'requests', user.uid), s => { asked = s.exists(); tell(); }, old), b = onSnapshot(doc(db, 'setup', 'signup'), s => { closed = s.data()?.closed === true; tell(); }, old);
+    return () => { a(); b(); };
+  }
+
+  let stopMe: Unsubscribe | null = null, stopAsk: Unsubscribe | null = null;
   onAuthStateChanged(auth, (user: User | null) => {
-    stopMe?.(); stopMe = null; leave();
+    stopMe?.(); stopMe = null; stopAsk?.(); stopAsk = null; leave();
     if (!user) { setAccount({ kind: 'fora' }); return; }
     setAccount({ kind: 'carregando' });
     const offline = setTimeout(() => setAccount({ kind: 'erro', text: 'Sem resposta do servidor. Confira a internet.' }), 12000);
     stopMe = onSnapshot(doc(db, 'members', user.uid), { includeMetadataChanges: true }, s => {
-      if (s.exists()) { clearTimeout(offline); if (s.metadata.hasPendingWrites && inside !== user.uid) return; const { name, role, admin: a, notify } = s.data() as Person; enter(user.uid, { id: user.uid, name, role, admin: a, notify }); watchInvites(a); }
-      else if (!s.metadata.fromCache) { clearTimeout(offline); leave(); setAccount({ kind: 'semlugar', email: user.email ?? '', name: user.displayName?.split(' ')[0] ?? '' }); }
+      if (s.exists()) { clearTimeout(offline); if (s.metadata.hasPendingWrites && inside !== user.uid) return; stopAsk?.(); stopAsk = null; const { name, role, admin: a, notify } = s.data() as Person; enter(user.uid, { id: user.uid, name, role, admin: a, notify }); watchInvites(a); }
+      else if (!s.metadata.fromCache) { clearTimeout(offline); leave(); stopAsk?.(); stopAsk = waiting(user); }
     }, e => { clearTimeout(offline); setAccount({ kind: 'erro', text: e.code === 'permission-denied' ? 'O banco ainda não recebeu as regras do Daybreak.' : `Não consegui entrar (${e.code}).` }); });
   });
 
@@ -106,17 +113,16 @@ export function startCloud(onFail: (text: string) => void) {
     },
     async signOut() { stopMe?.(); leave(); await signOut(auth); if (EMULATOR === null) { await terminate(db); await clearIndexedDbPersistence(db).catch(() => {}); } location.replace(location.pathname + location.search); },
     async token() { return auth.currentUser?.getIdToken(); },
-    async look(code, group) {
-      if (group) { const p = await getDocFromServer(doc(db, 'passes', code)); return !p.exists() ? 'invalido' : (p.data().expires as Timestamp).toMillis() < Date.now() ? 'venceu' : { name: '' }; }
+    async look(code) {
       const s = await getDocFromServer(doc(db, 'invites', code));
       if (!s.exists()) return 'invalido';
       const v = s.data() as { name: string; usedBy: string | null; expires: Timestamp };
       return v.usedBy ? 'usado' : v.expires.toMillis() < Date.now() ? 'venceu' : { name: v.name };
     },
+    async ask(name) { const u = auth.currentUser!; const batch = writeBatch(db); batch.set(doc(db, 'requests', u.uid), { name, email: u.email ?? '', at: serverTimestamp() }); await batch.commit(); },
     async join(name, code, kind) {
       const uid = auth.currentUser!.uid, batch = writeBatch(db), me = doc(db, 'members', uid);
-      if (kind === 'equipe') batch.set(me, { name, role: 'equipe', admin: false, notify: false, invite: code });
-      else if (kind === 'dono') { batch.set(me, { name, role: 'produz', admin: true, notify: true, invite: code }); batch.set(doc(db, 'setup', 'owner'), { uid }); }
+      if (kind === 'dono') { batch.set(me, { name, role: 'produz', admin: true, notify: true, invite: code }); batch.set(doc(db, 'setup', 'owner'), { uid }); }
       else { const role = (await getDocFromServer(doc(db, 'invites', code))).data()!.role as Role; batch.set(me, { name, role, admin: false, notify: notifies(role), invite: code }); batch.update(doc(db, 'invites', code), { usedBy: uid }); }
       await batch.commit();
     },

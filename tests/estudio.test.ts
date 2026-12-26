@@ -22,7 +22,7 @@ describe('pacote de comunicação', () => {
 describe('planilhas', () => {
   it('entende número do jeito brasileiro e soma', () => { expect(toNumber('R$ 1.234,50')).toBe(1234.5); expect(toNumber('12.5')).toBe(12.5); expect(toNumber('abc')).toBe(''); expect(footer(table.columns[1]!, rows)).toBe('Total 180,50'); expect(footer(table.columns[2]!, rows)).toBe('1 de 2'); });
   it('ordena deixando vazio no fim', () => { expect(sortRows(rows, table.columns[1]!, false).map(r => r.id)).toEqual(['r1', 'r2']); expect(sortRows(rows, table.columns[1]!, true).map(r => r.id)).toEqual(['r1', 'r2']); });
-  it('grava só a célula que mudou', () => { const base: AppData = { people, invites: [], events: [], demands: [], notes: [], tables: [table], rows, crew: [], shifts: [], passes: [] }; expect(diff(base, { ...base, rows: [rows[0]!, { ...rows[1]!, cells: { ...rows[1]!.cells, b: 9 } }] })).toEqual([{ do: 'update', at: ['rows', 'r2'], data: { 'cells.b': 9 } }]); });
+  it('grava só a célula que mudou', () => { const base: AppData = { people, invites: [], events: [], demands: [], notes: [], tables: [table], rows, crew: [], shifts: [], requests: [], signupClosed: false, answers: [] }; expect(diff(base, { ...base, rows: [rows[0]!, { ...rows[1]!, cells: { ...rows[1]!.cells, b: 9 } }] })).toEqual([{ do: 'update', at: ['rows', 'r2'], data: { 'cells.b': 9 } }]); });
 });
 describe('exportar', () => {
   it('dia vira número de planilha', () => { expect(serial('2027-01-01')).toBe(46388); expect(serial('1900-03-01')).toBe(61); });

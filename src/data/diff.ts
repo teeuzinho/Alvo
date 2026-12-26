@@ -44,6 +44,8 @@ export function diff(was: AppData, now: AppData): Op[] {
     ...compare('rows', was.rows, now.rows, ({ id: _, ...r }) => r).map(op => cellByCell(op, was)),
     ...compare('crew', was.crew, now.crew, ({ id: _, ...c }) => c),
     ...compare('shifts', was.shifts, now.shifts, ({ id: _, ...s }) => s),
-    ...compare('passes', was.passes, now.passes, () => ({})),
+    ...compare('requests', was.requests, now.requests, ({ id: _, ...r }) => r),
+    ...compare('answers', was.answers, now.answers, ({ id: _, ...a }) => a),
+    ...(was.signupClosed === now.signupClosed ? [] : [{ do: 'set' as const, at: ['setup', 'signup'] as [string, string], data: { closed: now.signupClosed } }]),
   ];
 }

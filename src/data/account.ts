@@ -4,7 +4,7 @@ import { CLOUD } from './mode';
 export type Account =
   | { kind: 'carregando' }
   | { kind: 'fora' }
-  | { kind: 'semlugar'; email: string; name: string }
+  | { kind: 'semlugar'; email: string; name: string; ask: 'aberto' | 'fechado' | 'esperando' | 'convite' }
   | { kind: 'dentro'; uid: string }
   | { kind: 'erro'; text: string };
 export type Pass = { name: string } | 'usado' | 'venceu' | 'invalido';
@@ -15,19 +15,24 @@ export interface Door {
   signOut(): Promise<void>;
   /** Credencial curta da pessoa, para a ponte do Drive conferir quem é. */
   token(): Promise<string | undefined>;
-  look(code: string, group?: boolean): Promise<Pass>;
-  join(name: string, code: string, kind: 'convite' | 'dono' | 'equipe'): Promise<void>;
+  look(code: string): Promise<Pass>;
+  /** Pede para entrar no time. Quem administra aprova. */
+  ask(name: string): Promise<void>;
+  join(name: string, code: string, kind: 'convite' | 'dono'): Promise<void>;
 }
 let account: Account = { kind: 'carregando' };
 const listeners = new Set<() => void>();
 export const setAccount = (a: Account) => { account = a; listeners.forEach(l => l()); };
 export const useAccount = () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => account);
-/** As telas que dependem das regras novas do banco só aparecem quando elas já foram publicadas. */
-let extras: boolean | null = CLOUD ? null : true;
-export const setExtras = (on: boolean) => { if (extras === on) return; extras = on; listeners.forEach(l => l()); };
-export const useExtras = () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => extras);
-/** O mesmo para a equipe de mídia, a escala e a demanda avulsa. */
-let crewOn: boolean | null = CLOUD ? null : true;
-export const setCrewOn = (on: boolean) => { if (crewOn === on) return; crewOn = on; listeners.forEach(l => l()); };
-export const useCrewOn = () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => crewOn);
+/** Cada leva de telas novas só aparece quando as regras do banco que ela usa já foram publicadas. */
+function flag(): [(on: boolean) => void, () => boolean | null] {
+  let value: boolean | null = CLOUD ? null : true;
+  return [on => { if (value !== on) { value = on; listeners.forEach(l => l()); } }, () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => value)];
+}
+/** Prévia, observações e planilhas. */
+export const [setExtras, useExtras] = flag();
+/** Time, escala e demanda avulsa. */
+export const [setCrewOn, useCrewOn] = flag();
+/** Cadastro com aprovação e confirmação de presença. */
+export const [setJoinOn, useJoinOn] = flag();
 export const door: { current: Door | null } = { current: null };

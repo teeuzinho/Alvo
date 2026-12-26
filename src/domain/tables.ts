@@ -3,8 +3,7 @@ import type { Cell, Column, Row, Table } from './types';
 export const TYPE_LABEL: Record<Column['type'], string> = { texto: 'Texto', numero: 'Número', data: 'Data', pessoa: 'Pessoa', opcao: 'Opções', feito: 'Feito ou não', link: 'Link' };
 const col = (name: string, type: Column['type'], options?: string[]) => ({ name, type, ...(options ? { options } : {}) });
 export const TEMPLATES: { name: string; hint: string; columns: Omit<Column, 'id'>[]; first?: string[] }[] = [
-  { name: 'Escala da equipe', hint: 'Quem serve onde, em cada culto', columns: [col('Função', 'texto'), col('Quem', 'pessoa'), col('Dia', 'data'), col('Situação', 'opcao', ['Convidado', 'Confirmado', 'Não pode'])], first: ['Mídia', 'Som', 'Louvor', 'Telão', 'Fotos'] },
-  { name: 'Checklist do evento', hint: 'O que não pode faltar no dia', columns: [col('Item', 'texto'), col('Quem', 'pessoa'), col('Até', 'data'), col('Feito', 'feito')], first: ['Microfones e baterias', 'Projetor e cabos', 'Cartões de memória vazios', 'Celular carregado', 'Arte do telão testada'] },
+  { name: 'Checklist do evento', hint: 'O que não pode faltar no dia', columns: [col('Item', 'texto'), col('Quem', 'pessoa'), col('Até', 'data'), col('Feito', 'feito')], first: ['Câmera e baterias', 'Cartões de memória vazios', 'Celular carregado', 'Tripé e luz', 'Modelo dos Stories pronto'] },
   { name: 'Ideias de conteúdo', hint: 'Guardar antes que se percam', columns: [col('Ideia', 'texto'), col('Formato', 'opcao', ['Arte', 'Carrossel', 'Vídeo', 'Story']), col('Referência', 'link'), col('Etapa', 'opcao', ['Ideia', 'Vamos fazer', 'Feito'])] },
   { name: 'Compras e gastos', hint: 'Soma sozinha', columns: [col('O quê', 'texto'), col('Valor', 'numero'), col('Quem', 'pessoa'), col('Pago', 'feito')] },
   { name: 'Em branco', hint: 'Você monta do zero', columns: [col('Nome', 'texto'), col('Anotação', 'texto')] },

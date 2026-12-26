@@ -7,6 +7,7 @@ import { byWhen, can, dueDate, isReady, roleIn, upcoming } from '../domain/workf
 import { EventFolder, Folder } from '../ui/glass';
 import { Avatar, Icon } from '../ui/kit';
 import { Rise } from '../ui/rise';
+import { Requests } from './scale';
 import { ApprovalCard, DemandRow } from './demands';
 
 const greeting = () => { const h = new Date().getHours(); return h >= 5 && h < 12 ? 'Bom dia,' : h >= 12 && h < 18 ? 'Boa tarde,' : 'Boa noite,'; };
@@ -28,6 +29,7 @@ export function Home({ onNewEvent, onAgenda, onProfile, onInvite }: { onNewEvent
       <div className="date"><span>{todayLong()}</span>{news && <button type="button" onClick={() => document.getElementById('fila')?.scrollIntoView({ behavior: 'smooth' })}>{news}</button>}</div>
       {me.admin && <div className="quick"><button type="button" onClick={onNewEvent}><i><Icon name="poster" size={25} /></i>Novo evento</button><button type="button" onClick={() => newDemand()}><i><Icon name="check" size={25} /></i>Nova demanda</button><button type="button" onClick={onInvite}><i><Icon name="team" size={25} /></i>Convidar</button></div>}
       {!me.admin && !viewer && <button type="button" className="btn solid" style={{ marginBottom: 34 }} onClick={() => newDemand()}><Icon name="plus" />Pedir uma demanda</button>}
+      {me.admin && <Requests />}
       {front ? <><div className="sec"><h2>Próximo</h2></div>
         <button type="button" className="cover" onClick={() => openEvent(front.id)}><img src={front.cover} alt="" style={{ viewTransitionName: 'cover' }} /><span className="hd2"><span>{dayMonth(front.date)}, {hour(front.time)}</span><span>{countdown(front.date, today)}</span></span><b>{front.name}</b><span className="go"><Icon name="next" /></span></button></>
         : <div className="empty"><Folder pages={[undefined, undefined]} tone="#ff6d29" mode="op" /><h2>Nenhum evento em cartaz</h2><p>{can.createEvent(me) ? 'Crie o primeiro com nome, dia e capa.' : 'Quando a equipe criar um evento, ele aparece aqui.'}</p></div>}

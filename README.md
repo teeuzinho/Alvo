@@ -3,7 +3,7 @@
 App da equipe para os eventos: cartaz, demandas, prazos e aprovação.
 
 No site publicado, a equipe entra com a conta do Google e os dados ficam no Firebase, protegidos por `firestore.rules`.
-No site só entra quem tem convite. O exemplo com pessoas inventadas abre apenas em `localhost`, para desenvolver e testar.
+No site só entra quem a organização aprova ou convida. O exemplo com pessoas inventadas abre apenas em `localhost`, para desenvolver e testar.
 
 - `src/domain`: regras (datas, contagem, funções, painel). Sem tela, com testes.
 - `src/data`: dados. `cloud.ts` fala com o Firebase e só é baixado no site publicado; `diff.ts` manda só o que mudou.

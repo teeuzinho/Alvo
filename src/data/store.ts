@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react';
-import type { AppData, Cell, CrewPerson, Demand, EventItem, GroupPass, Note, Person, Row, Shift, Table } from '../domain/types';
+import type { Answer, AppData, Cell, CrewPerson, Demand, EventItem, JoinRequest, Note, Person, Role, Row, Shift, Table } from '../domain/types';
 import { CLOUD } from './mode';
 import { sample } from './sample';
 
 /** Quem guarda as mudanças: o aparelho no exemplo, o Firebase no site publicado. As telas não sabem a diferença. */
 export interface Backend { save(was: AppData, now: AppData): boolean }
 
-const KEY = 'daybreak-5', EMPTY: AppData = { people: [], invites: [], events: [], demands: [], notes: [], tables: [], rows: [], crew: [], shifts: [], passes: [] };
+const KEY = 'daybreak-6', EMPTY: AppData = { people: [], invites: [], events: [], demands: [], notes: [], tables: [], rows: [], crew: [], shifts: [], requests: [], signupClosed: false, answers: [] };
 function load(): AppData {
   if (CLOUD) return EMPTY;
   try { const saved = localStorage.getItem(KEY); if (saved) return JSON.parse(saved) as AppData; } catch { /* sem armazenamento: segue com o exemplo */ }
@@ -41,7 +41,7 @@ export const actions = {
   editDemand: (id: string, change: (d: Demand) => Demand) => commit({ ...data, demands: data.demands.map(d => (d.id === id ? change(d) : d)) }),
   removeDemand: (id: string) => commit({ ...data, demands: data.demands.filter(d => d.id !== id), notes: data.notes.filter(n => n.demandId !== id) }),
   saveEvent: (e: EventItem, change: (d: Demand[]) => Demand[] = d => d) => commit({ ...data, events: upsert(data.events, e), demands: change(data.demands) }),
-  removeEvent: (id: string) => commit({ ...data, events: data.events.filter(e => e.id !== id), shifts: data.shifts.filter(s => s.id !== id), demands: data.demands.filter(d => d.eventId !== id), notes: data.notes.filter(n => data.demands.some(d => d.id === n.demandId && d.eventId !== id)) }),
+  removeEvent: (id: string) => commit({ ...data, events: data.events.filter(e => e.id !== id), shifts: data.shifts.filter(s => s.id !== id), answers: data.answers.filter(a => a.eventId !== id), demands: data.demands.filter(d => d.eventId !== id), notes: data.notes.filter(n => data.demands.some(d => d.id === n.demandId && d.eventId !== id)) }),
   addNote: (n: Note) => commit({ ...data, notes: [...data.notes, n] }),
   removeNote: (id: string) => commit({ ...data, notes: data.notes.filter(n => n.id !== id) }),
   addDemands: (list: Demand[]) => commit({ ...data, demands: [...data.demands, ...list] }),
@@ -54,7 +54,10 @@ export const actions = {
   /** Sai da equipe e das escalas em que estava. */
   removeCrew: (id: string) => commit({ ...data, crew: data.crew.filter(c => c.id !== id), shifts: data.shifts.map(s => (s.slots.some(x => x.who === id) ? { ...s, slots: s.slots.map(x => (x.who === id ? { ...x, who: '' } : x)) } : s)) }),
   saveShift: (s: Shift) => commit({ ...data, shifts: upsert(data.shifts, s) }),
-  /** Um link da equipe por vez: criar outro desliga o anterior. */
-  setPass: (p: GroupPass | null) => commit({ ...data, passes: p ? [p] : [] }),
+  answer: (a: Answer) => commit({ ...data, answers: upsert(data.answers, a) }),
+  setSignup: (closed: boolean) => commit({ ...data, signupClosed: closed }),
+  refuse: (id: string) => commit({ ...data, requests: data.requests.filter(r => r.id !== id) }),
+  /** O sim: a pessoa entra, ganha a ficha no time e o pedido some, tudo numa gravação só. */
+  approve: (r: JoinRequest, name: string, role: Role, notify: boolean, card: CrewPerson | null) => commit({ ...data, requests: data.requests.filter(x => x.id !== r.id), people: upsert(data.people, { id: r.id, name, role, admin: false, notify }), crew: card ? upsert(data.crew, card) : data.crew }),
   reset: () => commit(sample()),
 };

@@ -72,11 +72,13 @@ export interface Row { id: string; tableId: string; order: number; cells: Record
 
 /** Alguém da equipe de mídia. `uid` liga ao login, quando a pessoa já entrou pelo convite da equipe. */
 export interface CrewPerson { id: string; name: string; tasks: string[]; uid: string }
-export interface Slot { id: string; task: string; who: string; todo: string }
+export interface Slot { id: string; task: string; who: string; todo: string; /** Edição, captação ou carrossel: muda a cada escala. */ jobs?: string[] }
 /** Escala de um evento; o id é o do evento. Só aparece para a equipe quando `ready`. */
 export interface Shift { id: string; ready: boolean; call: string; note: string; slots: Slot[] }
-/** Convite da equipe de mídia: um link só para o grupo, que dá acesso apenas à escala. */
-export interface GroupPass { id: string; expires: string }
+/** Cadastro esperando o sim de quem administra. O id é o da conta. */
+export interface JoinRequest { id: string; name: string; email: string }
+/** Resposta de quem foi escalado. Vale para aquele dia: se a data mudar, a pessoa responde de novo. */
+export interface Answer { id: string; eventId: string; uid: string; ok: boolean; why: string; date: string }
 
 export interface AppData {
   people: Person[];
@@ -89,5 +91,7 @@ export interface AppData {
   rows: Row[];
   crew: CrewPerson[];
   shifts: Shift[];
-  passes: GroupPass[];
+  requests: JoinRequest[];
+  signupClosed: boolean;
+  answers: Answer[];
 }

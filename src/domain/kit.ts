@@ -11,7 +11,6 @@ export const KIT: Piece[] = [
   { title: 'Carrossel com tudo que precisa saber', kind: 'carrossel', offset: 14, note: 'O que é, para quem, quando, onde, o que levar e como participar.' },
   { title: 'Convite em vídeo com a liderança', kind: 'video', offset: 10, note: 'Gravado em pé, com legenda.' },
   { title: 'Story com enquete', kind: 'arte', offset: 7, note: 'Pergunta simples: "Você vem?" ou "Quem você vai trazer?"' },
-  { title: 'Arte para o telão', kind: 'arte', offset: 7, note: 'Deitada, 1920 x 1080, com letra grande.' },
   { title: 'Lembrete para a equipe e voluntários', kind: 'arte', offset: 3, note: 'Horário de chegada, função e contato de cada um.' },
   { title: 'Cobertura ao vivo nos Stories', kind: 'video', offset: 0, note: 'Chegada, louvor, palavra e bastidores.' },
   { title: 'Fotos do evento', kind: 'foto', offset: -1, note: 'Escolher as 10 melhores. Conferir autorização de imagem dos adolescentes.' },

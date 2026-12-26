@@ -49,9 +49,9 @@ export const Toggle = ({ on, onChange, children }: { on: boolean; onChange: (v: 
 );
 
 /** Apagar pede dois toques, sem janela extra. */
-export function Danger({ children, onConfirm }: { children: string; onConfirm: () => void }) {
+export function Danger({ children, onConfirm, ask = 'Toque de novo para apagar' }: { children: string; onConfirm: () => void; ask?: string }) {
   const [sure, setSure] = useState(false);
-  return <button type="button" className="btn bad" onClick={() => (sure ? onConfirm() : setSure(true))}>{sure ? 'Toque de novo para apagar' : children}</button>;
+  return <button type="button" className="btn bad" onClick={() => (sure ? onConfirm() : setSure(true))}>{sure ? ask : children}</button>;
 }
 
 let show: (t: string) => void = () => {};

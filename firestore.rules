@@ -28,13 +28,14 @@ service cloud.firestore {
         return d.admin == false && d.role == v.role && v.usedBy == null && v.expires > request.time
           && getAfter(at('invites', d.invite)).data.usedBy == id;
       }
-      function grouped(d) {
-        return d.admin == false && d.notify == false && d.role == 'equipe' && get(at('passes', d.invite)).data.expires > request.time;
+      // Cadastro feito pela propria pessoa e aceito por quem administra.
+      function approved(d) {
+        return admin() && request.auth.uid != id && d.admin == false && !('invite' in d) && exists(at('requests', id));
       }
       allow get: if signed() && (request.auth.uid == id || staff());
       allow list: if staff();
-      allow create: if signed() && request.auth.uid == id && ok(request.resource.data) && request.resource.data.invite is string
-        && (owner(request.resource.data) || invited(request.resource.data) || grouped(request.resource.data));
+      allow create: if ok(request.resource.data) && (approved(request.resource.data) || (signed() && request.auth.uid == id && request.resource.data.invite is string
+        && (owner(request.resource.data) || invited(request.resource.data))));
       allow update: if ok(request.resource.data)
         && ((admin() && changed().hasOnly(['name', 'role', 'notify'])) || (inTeam() && request.auth.uid == id && changed().hasOnly(['name'])));
       allow delete: if admin() && request.auth.uid != id;
@@ -59,20 +60,32 @@ service cloud.firestore {
         && !exists(at('members', request.auth.uid)) && getAfter(at('members', request.auth.uid)).data.invite == code;
     }
 
-    // Link unico do grupo da midia. So da entrada como 'equipe'.
-    match /passes/{code} {
-      allow get: if true;
+    // Cadastro aberto: qualquer conta do Google pede, ninguem ve nada antes do sim.
+    match /setup/signup {
+      allow get: if signed();
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['closed']) && request.resource.data.closed is bool;
+    }
+    match /requests/{id} {
+      function closed() { return exists(at('setup', 'signup')) && get(at('setup', 'signup')).data.closed == true; }
+      allow get: if signed() && request.auth.uid == id;
       allow list, delete: if admin();
-      allow create: if admin() && code.size() >= 20 && request.resource.data.keys().hasOnly(['by', 'expires']) && request.resource.data.by == request.auth.uid
-        && request.resource.data.expires is timestamp && request.resource.data.expires < request.time + duration.value(91, 'd');
+      allow create: if signed() && request.auth.uid == id && !inTeam() && !closed() && request.resource.data.keys().hasOnly(['name', 'email', 'at'])
+        && text(request.resource.data.name, 30) && request.resource.data.name.size() > 0 && request.resource.data.email == request.auth.token.email && request.resource.data.at == request.time;
+    }
+
+    // Confirmo ou nao posso: cada um responde por si.
+    match /answers/{id} {
+      allow read: if staff() || (inTeam() && resource.data.uid == request.auth.uid);
+      allow create, update: if inTeam() && request.resource.data.keys().hasOnly(['eventId', 'uid', 'ok', 'why', 'date']) && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.eventId + '_' + request.auth.uid && request.resource.data.ok is bool && text(request.resource.data.why, 200) && text(request.resource.data.date, 10)
+        && exists(at('events', request.resource.data.eventId));
+      allow delete: if maker();
     }
 
     match /crew/{id} {
       function ok(d) { return d.keys().hasOnly(['name', 'tasks', 'uid']) && text(d.name, 30) && d.name.size() > 0 && d.tasks is list && d.tasks.size() <= 12 && text(d.uid, 128); }
       allow read: if inTeam();
-      allow create: if ok(request.resource.data) && (maker() || (inTeam() && id == request.auth.uid && request.resource.data.uid == id && request.resource.data.tasks.size() == 0));
-      // Cada um pode se achar na lista uma vez; o resto e de quem organiza.
-      allow update: if ok(request.resource.data) && (maker() || (inTeam() && resource.data.uid == '' && request.resource.data.uid == request.auth.uid && changed().hasOnly(['uid'])));
+      allow create, update: if maker() && ok(request.resource.data);
       allow delete: if maker();
     }
 

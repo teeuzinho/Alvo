@@ -11,12 +11,10 @@ export const notifies = (r: Role) => r === 'produz' || r === 'pede';
 /** Código impossível de adivinhar: 128 bits sorteados pelo aparelho. */
 export const inviteCode = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const codeLink = (code: string, base: string) => `${base.split('#')[0]}#${KEY}${code}`;
-/** Link da equipe de mídia: um só para o grupo, abre apenas a parte da escala. */
-export const groupLink = (code: string, base: string) => `${base.split('#')[0]}#equipe=${code}`;
-/** Lê #convite=codigo, #equipe=codigo ou #dono=codigo (só na primeira configuração). */
-export function readCode(hash: string): { code: string; kind: 'convite' | 'dono' | 'equipe' } | null {
-  const m = /^#(convite|dono|equipe)=([\w-]{20,60})$/.exec(hash);
-  return m ? { code: m[2]!, kind: m[1] as 'convite' | 'dono' | 'equipe' } : null;
+/** Lê #convite=codigo ou #dono=codigo (só na primeira configuração). */
+export function readCode(hash: string): { code: string; kind: 'convite' | 'dono' } | null {
+  const m = /^#(convite|dono)=([\w-]{20,60})$/.exec(hash);
+  return m ? { code: m[2]!, kind: m[1] as 'convite' | 'dono' } : null;
 }
 
 export function inviteLink(p: Person, base: string): string {

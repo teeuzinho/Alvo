@@ -1,4 +1,3 @@
-import { TASKS } from '../domain/scale';
 import acampamento from '../assets/acampamento.jpg';
 import acampamentoSoft from '../assets/acampamento-soft.jpg';
 import congresso from '../assets/congresso.jpg';
@@ -49,7 +48,8 @@ export function sample(now = new Date()): AppData {
   const day = addDays(today, 7), row = (tableId: string, order: number, cells: AppData['rows'][number]['cells']) => ({ id: `${tableId}${order}`, tableId, order, cells });
   const rows = [row('escala', 1, { a: 'Mídia', b: 'caio', c: day, d: 'Confirmado' }), row('escala', 2, { a: 'Telão', b: 'otavio', c: day, d: 'Convidado' }), row('escala', 3, { a: 'Fotos', b: 'livia', c: day, d: 'Confirmado' }), row('escala', 4, { a: 'Som', b: '', c: day, d: 'Convidado' }), row('gastos', 1, { a: 'Banner de 2 metros', b: 180, c: true }), row('gastos', 2, { a: 'Pulseiras', b: 245.5, c: false }), row('gastos', 3, { a: 'Impressão dos crachás', b: 90, c: false })];
   demands.push({ id: id(), eventId: '', title: 'Arte de aniversariantes', kind: 'arte', date: addDays(today, 4), time: '09:00', status: 'fazer', ownerId: 'caio', askedBy: 'livia', note: 'Com os nomes do mês.', link: '', material: 'https://drive.google.com/drive/folders/exemplo' });
-  const crew = [{ id: 'm1', name: 'Nina', tasks: ['Câmera', 'Fotos'], uid: 'nina' }, { id: 'm2', name: 'Davi', tasks: ['Telão'], uid: '' }, { id: 'm3', name: 'Ester', tasks: ['Stories', 'Fotos'], uid: '' }, { id: 'm4', name: 'Caio', tasks: ['Edição', 'Transmissão'], uid: 'caio' }];
-  const shifts = [{ id: 'virada', ready: true, call: '18:00', note: 'Todo mundo de camiseta preta.', slots: [{ id: 's1', task: 'Câmera', who: 'm1', todo: TASKS.Câmera! }, { id: 's2', task: 'Telão', who: 'm2', todo: TASKS.Telão! }, { id: 's3', task: 'Stories', who: 'm3', todo: TASKS.Stories! }] }, { id: 'congresso', ready: false, call: '', note: '', slots: [{ id: 's4', task: 'Fotos', who: 'm1', todo: TASKS.Fotos! }, { id: 's5', task: 'Transmissão', who: '', todo: TASKS.Transmissão! }] }];
-  return { people, invites: [], events, demands, notes, tables, rows, crew, shifts, passes: [] };
+  const crew = [{ id: 'm1', name: 'Nina', tasks: ['Fotografia'], uid: 'nina' }, { id: 'm2', name: 'Davi', tasks: ['Mídia'], uid: 'davi' }, { id: 'm3', name: 'Ester', tasks: ['Mídia', 'Fotografia'], uid: '' }, { id: 'm4', name: 'Caio', tasks: ['Mídia'], uid: 'caio' }];
+  const shifts = [{ id: 'virada', ready: true, call: '18:00', note: 'Todo mundo de camiseta preta.', slots: [{ id: 's1', task: 'Fotografia', who: 'm1', todo: 'Chegada, louvor e bastidores.', jobs: ['Captação'] }, { id: 's2', task: 'Mídia', who: 'm2', todo: '', jobs: ['Captação', 'Edição'] }, { id: 's3', task: 'Mídia', who: 'm3', todo: '', jobs: ['Carrossel'] }] }, { id: 'congresso', ready: false, call: '', note: '', slots: [{ id: 's4', task: 'Fotografia', who: 'm1', todo: '', jobs: ['Captação'] }, { id: 's5', task: 'Mídia', who: '', todo: '' }] }];
+  const answers = [{ id: 'virada_davi', eventId: 'virada', uid: 'davi', ok: false, why: 'Vou viajar', date: events[0]!.date }];
+  return { people, invites: [], events, demands, notes, tables, rows, crew, shifts, requests: [{ id: 'tito', name: 'Tito', email: 'tito@exemplo.com' }], signupClosed: false, answers };
 }

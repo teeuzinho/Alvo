@@ -22,7 +22,7 @@ export function Gate() {
   const account = useAccount(), [key, setKey] = useState(() => readCode(location.hash)), [pass, setPass] = useState<Pass | null>(null), [name, setName] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   useEffect(() => { const f = () => { const k = readCode(location.hash); if (k) { setPass(null); setKey(k); } }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const ready = account.kind === 'fora' || account.kind === 'semlugar', guest = pass && typeof pass === 'object' ? pass.name : '';
-  useEffect(() => { if (!ready || !key || key.kind === 'dono' || pass) return; let on = true; door.current?.look(key.code, key.kind === 'equipe').then(p => on && setPass(p), e => on && setError(why(e))); return () => { on = false; }; }, [ready, key, pass]);
+  useEffect(() => { if (!ready || !key || key.kind === 'dono' || pass) return; let on = true; door.current?.look(key.code).then(p => on && setPass(p), e => on && setError(why(e))); return () => { on = false; }; }, [ready, key, pass]);
   useEffect(() => { if (account.kind === 'semlugar') setName(n => n || guest || account.name); }, [account, guest]);
   const run = async (f?: () => Promise<void>) => { if (!f) return; setBusy(true); setError(''); try { await f(); } catch (e) { setError(why(e)); } finally { setBusy(false); } };
   const alert = error || (typeof pass === 'string' ? PASS[pass] : ''), note = alert && <p role="alert" className="lb bad">{alert}</p>;
@@ -30,7 +30,7 @@ export function Gate() {
   if (account.kind === 'carregando') return <main className="hello wait" aria-busy="true"><Rise text={BRAND.name} max={19} glow /><p role="status">Abrindo…</p></main>;
   if (account.kind === 'erro') return <main className="hello wait"><h1>Quase lá</h1><p role="alert">{account.text}</p><button type="button" className="btn solid" onClick={() => location.reload()}>Tentar de novo</button></main>;
   if (account.kind === 'fora') return (
-    <Hello>{pass && typeof pass === 'object' && key?.kind === 'equipe' ? <p><b style={{ color: 'var(--ink)' }}>Equipe de mídia.</b> Entre com a sua conta do Google para ver a sua escala e a agenda do ano.</p> : guest ? <p><b style={{ color: 'var(--ink)' }}>Oi, {guest}!</b> Seu lugar na equipe do {BRAND.team} está pronto. Entre com a sua conta do Google.</p> : <p>Os eventos do {BRAND.team}, do primeiro pedido ao último post. A entrada é só para quem tem convite.</p>}{note}
+    <Hello>{guest ? <p><b style={{ color: 'var(--ink)' }}>Oi, {guest}!</b> Seu lugar na equipe do {BRAND.team} está pronto. Entre com a sua conta do Google.</p> : <p>Os eventos do {BRAND.team}, do primeiro pedido ao último post. Entre com o Google para fazer o seu cadastro no time.</p>}{note}
       <button type="button" className="btn solid" disabled={busy} onClick={() => run(door.current?.signIn)}>{busy ? 'Entrando…' : 'Entrar com o Google'}</button></Hello>
   );
   if (account.kind === 'semlugar' && key && (key.kind === 'dono' || (pass && typeof pass === 'object'))) return (
@@ -38,8 +38,14 @@ export function Gate() {
       <form onSubmit={e => { e.preventDefault(); const n = name.trim(); if (n) void run(() => door.current!.join(n, key.code, key.kind)); }}><label className="f">Seu nome<input value={name} maxLength={30} onChange={e => setName(e.target.value)} autoComplete="off" /></label>{note}<button className="btn solid" disabled={busy || !name.trim()}>{busy ? 'Entrando…' : 'Entrar na equipe'}</button></form>
     </main>
   );
+  if (account.kind !== 'semlugar') return null;
+  const other = <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => void door.current?.signOut()}>Usar outra conta</button>;
+  if (account.ask === 'esperando') return <main className="hello wait"><h1>Cadastro enviado</h1><p role="status">Agora é só esperar a liderança aprovar. Quando aprovarem, esta tela abre sozinha.</p><p className="lb">{account.email}</p>{other}</main>;
+  if (account.ask === 'aberto') return (
+    <main className="hello wait"><h1>Entre para o time</h1><p>Coloque o seu nome. A liderança aprova e você entra.</p>
+      <form onSubmit={e => { e.preventDefault(); const n = name.trim(); if (n) void run(() => door.current!.ask(n)); }}><label className="f">Seu nome<input value={name} maxLength={30} onChange={e => setName(e.target.value)} autoComplete="name" /></label><p className="lb">E-mail: {account.email}</p>{note}<button className="btn solid" disabled={busy || !name.trim()}>{busy ? 'Enviando…' : 'Fazer cadastro'}</button></form>{other}</main>
+  );
   return (
-    <main className="hello wait"><h1>Falta o convite</h1><p>{account.kind === 'semlugar' && account.email ? `${account.email} ainda não está na equipe.` : 'Esta conta ainda não está na equipe.'} Peça o link de convite a quem administra e abra neste aparelho.</p>{note}
-      <button type="button" className="btn" onClick={() => void door.current?.signOut()}>Usar outra conta</button></main>
+    <main className="hello wait"><h1>{account.ask === 'fechado' ? 'Cadastro fechado' : 'Falta o convite'}</h1><p>{account.email ? `${account.email} ainda não está no time.` : 'Esta conta ainda não está no time.'} {account.ask === 'fechado' ? 'Fale com a liderança para abrir o cadastro.' : 'Peça o link de convite a quem administra e abra neste aparelho.'}</p>{note}{other}</main>
   );
 }
