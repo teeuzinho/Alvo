@@ -3,14 +3,13 @@ import { useSession } from '../app/session';
 import { actions, newId, useData } from '../data/store';
 import { countdown, hour, isIso, longDate } from '../domain/dates';
 import { buildDemands, custom, moveWithEvent, PATTERNS, usableItems, type Plan } from '../domain/patterns';
-import type { EventItem, Role } from '../domain/types';
+import type { Demand, EventItem, Role } from '../domain/types';
 import { summarize } from '../domain/summary';
-import { can, releaseStuck, ROLE_LABEL, roleIn } from '../domain/workflow';
-import { palette, readCover } from '../ui/cover';
+import { can, isStaff, releaseStuck, ROLE_LABEL, roleIn, STAFF } from '../domain/workflow';
+import { palette, plainCover, readCover } from '../ui/cover';
 import { Avatar, Danger, Icon, Segmented, Sheet, Toggle, toast } from '../ui/kit';
 import { driveOn } from '../data/drive';
 import { EventFilesPanel } from '../ui/files';
-import { EventFolder } from '../ui/glass';
 import { Rise } from '../ui/rise';
 import { CountUp, StatusBar } from '../ui/motion';
 import { DemandGroups } from './agenda';
@@ -32,8 +31,8 @@ function TeamSheet({ event, onClose }: { event: EventItem; onClose: () => void }
   const setRole = (id: string, role: Role) => { const next = { ...event, roles: { ...event.roles, [id]: role } }; actions.saveEvent(next, ds => releaseStuck(ds, next, people)); };
   return (
     <Sheet title="Equipe" onClose={onClose}>
-      {people.map(p => <div className="who" key={p.id}><Avatar person={p} /><div><b>{p.name}</b><small>{{ produz: 'Faz as artes', pede: 'Cria demandas', aprova: 'Libera antes de postar', acompanha: 'Vê a programação' }[roleIn(p, event)]}</small></div>
-        {can.editEvent(me) ? <select aria-label={`Função de ${p.name} neste evento`} value={roleIn(p, event)} onChange={e => setRole(p.id, e.target.value as Role)}>{(Object.keys(ROLE_LABEL) as Role[]).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select> : <small>{ROLE_LABEL[roleIn(p, event)]}</small>}</div>)}
+      {people.filter(isStaff).map(p => <div className="who" key={p.id}><Avatar person={p} /><div><b>{p.name}</b><small>{{ produz: 'Faz as artes', pede: 'Cria demandas', aprova: 'Libera antes de postar', acompanha: 'Vê a programação', equipe: '' }[roleIn(p, event)]}</small></div>
+        {can.editEvent(me) ? <select aria-label={`Função de ${p.name} neste evento`} value={roleIn(p, event)} onChange={e => setRole(p.id, e.target.value as Role)}>{STAFF.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select> : <small>{ROLE_LABEL[roleIn(p, event)]}</small>}</div>)}
       <p className="none">{can.editEvent(me) ? 'A função vale só neste evento. Se alguém aprova, nada fica pronto sem o sim dessa pessoa.' : 'Só quem administra muda as funções.'}</p>
     </Sheet>
   );
@@ -51,9 +50,15 @@ function Overview({ event, onAll, onTeam }: { event: EventItem; onAll: () => voi
         {s.total > 0 && <button type="button" className="btn" onClick={onAll}>Ver todas as demandas</button>}
         {can.createDemand(me, event) && <button type="button" className="btn solid" onClick={() => newDemand(event.id)}><Icon name="plus" />Nova demanda</button>}
       </div>
-      <button type="button" className="crew" onClick={onTeam}><span className="avas" aria-hidden="true">{people.map(p => <Avatar key={p.id} person={p} small />)}</span><span>Equipe</span><Icon name="next" size={18} /></button>
+      <button type="button" className="crew" onClick={onTeam}><span className="avas" aria-hidden="true">{people.filter(isStaff).map(p => <Avatar key={p.id} person={p} small />)}</span><span>Equipe</span><Icon name="next" size={18} /></button>
     </section>
   );
+}
+
+/** Os links do Drive que vieram nas demandas, juntos num lugar só. */
+function Materials({ list }: { list: Demand[] }) {
+  const all = list.filter(d => d.material);
+  return <section><div className="sec"><h2>Materiais</h2></div>{all.map(d => <a className="who" style={{ color: '#fff', textDecoration: 'none' }} key={d.id} href={d.material} target="_blank" rel="noopener noreferrer"><Icon name="folder" /><div><b>{d.title}</b><small>Abrir no Drive</small></div><Icon name="next" size={18} /></a>)}{!all.length && <p className="none">Os links do Drive colocados nas demandas aparecem aqui.</p>}</section>;
 }
 
 export function EventPage({ event, onBack, onEdit }: { event: EventItem; onBack: () => void; onEdit: () => void }) {
@@ -67,7 +72,7 @@ export function EventPage({ event, onBack, onEdit }: { event: EventItem; onBack:
       <div className="tabin" key={tab}>
         {tab === 'resumo' && <Overview event={event} onAll={() => setTab('demandas')} onTeam={() => setTeam(true)} />}
         {tab === 'demandas' && <>{(me.admin || roleIn(me, event) === 'produz') && <button type="button" className="btn" onClick={() => setCount(true)}>Personalizar a contagem</button>}{extras && can.createDemand(me, event) && <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => setKit(true)}>Pacote de comunicação</button>}{list.length ? <DemandGroups list={list} showEvent={false} /> : <p className="none">Nenhuma demanda neste evento ainda.</p>}{can.createDemand(me, event) && <button type="button" className="btn solid" style={{ marginTop: 22 }} onClick={() => newDemand(event.id)}><Icon name="plus" />Nova demanda</button>}</>}
-        {tab === 'arquivos' && <>{driveOn && <EventFilesPanel event={event.id} canSend={can.createDemand(me, event)} />}{driveOn && <div style={{ height: 18 }} />}<Palette event={event} />{!driveOn && <div className="glass soon drive"><EventFolder event={event} mode="op" /><h2>Pasta do Drive</h2><p>Logo, fontes, fotos e modelos deste evento vão aparecer aqui. No site da equipe, os arquivos ficam no Google Drive.</p></div>}</>}
+        {tab === 'arquivos' && <>{driveOn && <EventFilesPanel event={event.id} canSend={can.createDemand(me, event)} />}{driveOn && <div style={{ height: 18 }} />}<Palette event={event} />{!driveOn && <Materials list={list} />}</>}
       </div>
       {count && <CountdownSheet event={event} onClose={() => setCount(false)} />}
       {kit && <KitSheet event={event} onClose={() => setKit(false)} />}
@@ -80,12 +85,12 @@ const field = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 export function EventForm({ event, onClose, onSaved, onRemoved }: { event?: EventItem; onClose: () => void; onSaved: (id: string) => void; onRemoved: () => void }) {
   const { me, today } = useSession(), { people } = useData(), leaders = people.filter(p => p.role === 'acompanha');
   const [art, setArt] = useState(event ? { cover: event.cover, soft: event.soft } : null), [busy, setBusy] = useState(false), [date, setDate] = useState(event?.date ?? ''), [plan, setPlan] = useState<Plan>({ days: PATTERNS[0]!.items.map(i => i.offset), titles: {}, time: '19:00' }), [mine] = useState(readMine), [open, setOpen] = useState(false), [roles, setRoles] = useState<EventItem['roles']>(event?.roles ?? {});
-  const pattern = custom(plan), key = (d: number[]) => [...d].sort((a, b) => b - a).join(), presets = [...(mine ? [{ id: 'minha', name: 'Minha contagem', plan: mine }] : []), ...PATTERNS.map(p => ({ id: p.id, name: p.name, plan: { days: p.items.map(i => i.offset), titles: {}, time: plan.time } }))], items = isIso(date) ? usableItems(pattern, date, today) : pattern.items;
+  const pattern = custom(plan), key = (d: number[]) => [...d].sort((a, b) => b - a).join(), presets = [...(mine ? [{ id: 'minha', name: 'Minha contagem', plan: mine }] : []), ...PATTERNS.map(p => ({ id: p.id, name: p.name, plan: { days: p.items.map(i => i.offset), titles: {}, time: plan.time } })), { id: 'nada', name: 'Sem posts', plan: { days: [], titles: {}, time: plan.time } }], items = isIso(date) ? usableItems(pattern, date, today) : pattern.items;
   async function pick(file?: File) { if (!file) return; setBusy(true); try { setArt(await readCover(file)); } catch { toast('Não consegui abrir essa foto'); } finally { setBusy(false); } }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const f = new FormData(e.currentTarget), name = field(f, 'name');
-    if (!art) return toast('Escolha a capa do evento'); if (!name || !isIso(date)) return toast('Coloque o nome e o dia');
-    const next: EventItem = { id: event?.id ?? newId(), name, date, time: field(f, 'time') || '19:00', place: field(f, 'place'), ...art, lead: Number(field(f, 'lead')), roles };
+    if (!name || !isIso(date)) return toast('Coloque o nome e o dia');
+    const next: EventItem = { id: event?.id ?? newId(), name, date, time: field(f, 'time') || '19:00', place: field(f, 'place'), ...(art ?? plainCover()), lead: Number(field(f, 'lead')), roles };
     const ok = actions.saveEvent(next, ds => releaseStuck(event ? (event.date === date ? ds : moveWithEvent(ds, next.id, date)) : [...ds, ...buildDemands(next, pattern, today, { ownerId: me.id, askedBy: me.id }, plan.time, newId)], next, people));
     if (!event && plan.days.length && (Object.keys(plan.titles).length || !PATTERNS.some(p => key(p.items.map(i => i.offset)) === key(plan.days)))) saveMine(plan);
     toast(ok ? (event ? 'Evento salvo' : 'Evento em cartaz') : 'A capa não coube na memória do aparelho'); onSaved(next.id);

@@ -1,7 +1,10 @@
 import { addDays, daysUntil } from './dates';
 import type { Demand, EventItem, Person, Role, Status } from './types';
 
-export const ROLE_LABEL: Record<Role, string> = { produz: 'Produz', pede: 'Pede', aprova: 'Aprova', acompanha: 'Acompanha' };
+export const ROLE_LABEL: Record<Role, string> = { produz: 'Produz', pede: 'Pede', aprova: 'Aprova', acompanha: 'Acompanha', equipe: 'Equipe de mídia' };
+export const STAFF: Exclude<Role, 'equipe'>[] = ['produz', 'pede', 'aprova', 'acompanha'];
+export const isStaff = (p: Person) => p.role !== 'equipe';
+export const isMaker = (p: Person) => p.admin || p.role === 'produz' || p.role === 'pede';
 export const STATUS_LABEL: Record<Status, string> = { fazer: 'A fazer', fazendo: 'Fazendo', aprovacao: 'Para aprovar', pronto: 'Pronto', postado: 'Postado' };
 export const KIND_LABEL = { arte: 'Arte', video: 'Vídeo', carrossel: 'Carrossel', foto: 'Fotos' } as const;
 

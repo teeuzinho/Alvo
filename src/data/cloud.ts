@@ -1,10 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import { browserLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, deleteField, doc, getDocFromServer, getDocsFromServer, limit, orderBy, serverTimestamp, initializeFirestore, memoryLocalCache, onSnapshot, persistentLocalCache, persistentMultipleTabManager, query, Timestamp, where, writeBatch, clearIndexedDbPersistence, terminate, type Unsubscribe } from 'firebase/firestore';
+import { toIso } from '../domain/dates';
 import { notifies } from '../domain/invite';
+import { PASS_DAYS } from '../domain/scale';
 import { unpackLinks } from '../domain/refs';
-import type { AppData, Demand, EventItem, Note, Person, Role, Row, Table } from '../domain/types';
-import { door, setAccount, setExtras } from './account';
+import type { AppData, CrewPerson, Demand, EventItem, Note, Person, Role, Row, Shift, Table } from '../domain/types';
+import { door, setAccount, setCrewOn, setExtras } from './account';
 import { media, type Art } from './media';
 import { diff } from './diff';
 import { firebaseConfig } from './firebase';
@@ -22,7 +24,7 @@ export function startCloud(onFail: (text: string) => void) {
   if (EMULATOR !== null) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectFirestoreEmulator(db, '127.0.0.1', 8080); }
   auth.languageCode = 'pt-BR';
 
-  let stops: Unsubscribe[] = [], inside = '', admin = false, stopInvites: Unsubscribe | null = null;
+  let stops: Unsubscribe[] = [], inside = '', admin = false, crewSide = false, stopInvites: Unsubscribe | null = null;
   const leave = () => { stops.forEach(s => s()); stopInvites?.(); stops = []; stopInvites = null; inside = ''; admin = false; receive(null); };
 
   useBackend({
@@ -35,6 +37,7 @@ export function startCloud(onFail: (text: string) => void) {
         if (op.do === 'delete') batch.delete(ref);
         else if (op.do === 'update') batch.update(ref, Object.fromEntries(Object.entries(op.data).map(([k, v]) => [k, v === undefined ? deleteField() : v])));
         else if (op.at[0] === 'notes') batch.set(ref, { ...op.data, at: serverTimestamp() });
+        else if (op.at[0] === 'passes') batch.set(ref, { by: inside, expires: Timestamp.fromMillis(Date.now() + PASS_DAYS * 864e5) });
         else batch.set(ref, op.at[0] === 'invites' ? { ...op.data, by: inside, usedBy: null, expires: Timestamp.fromMillis(Date.now() + DAYS * 864e5) } : Object.fromEntries(Object.entries(op.data).filter(([, v]) => v !== undefined)));
       }
       // Sem internet a gravação espera e segue sozinha depois; recusada, o banco devolve a tela ao que era.
@@ -43,25 +46,30 @@ export function startCloud(onFail: (text: string) => void) {
     },
   });
 
-  function enter(uid: string) {
-    if (inside === uid) return;
-    leave(); inside = uid;
+  function enter(uid: string, self: Person) {
+    const crewOnly = self.role === 'equipe';
+    if (inside === uid && crewSide === crewOnly) { if (crewOnly) receive({ people: [self] }); return; }
+    leave(); inside = uid; crewSide = crewOnly;
     type Bare = Omit<EventItem, 'cover' | 'soft'>;
     let events: Bare[] = [], covers = new Map<string, { cover: string; soft: string }>();
-    const missing = new Set(['members', 'events', 'covers', 'demands']);
-    const listen = (name: string, take: (docs: { id: string; data: unknown }[]) => Partial<AppData>) => stops.push(onSnapshot(collection(db, name), s => {
+    const missing = new Set(crewOnly ? ['events', 'covers', 'crew', 'shifts'] : ['members', 'events', 'covers', 'demands']);
+    const listen = (name: string, take: (docs: { id: string; data: unknown }[]) => Partial<AppData>, from: Parameters<typeof query>[0] = collection(db, name)) => stops.push(onSnapshot(from, s => {
       receive(take(s.docs.map(d => ({ id: d.id, data: d.data() }))));
       if (missing.delete(name) && !missing.size) setAccount({ kind: 'dentro', uid });
     }, e => { if (inside === uid && e.code !== 'permission-denied') setAccount({ kind: 'erro', text: `Não consegui abrir os dados (${e.code}).` }); }));
     const merge = () => ({ events: events.map(e => ({ ...e, cover: BLANK, soft: BLANK, ...covers.get(e.id) })) });
-    listen('members', docs => ({ people: docs.map(d => { const { name, role, admin: a, notify } = d.data as Person; return { id: d.id, name, role, admin: a, notify }; }).sort((a, b) => Number(b.admin) - Number(a.admin) || a.name.localeCompare(b.name)) }));
+    const crewDocs = (docs: { id: string; data: unknown }[]) => ({ crew: docs.map(d => ({ ...(d.data as CrewPerson), id: d.id })).sort((a, b) => a.name.localeCompare(b.name)) }), shiftDocs = (docs: { id: string; data: unknown }[]) => ({ shifts: docs.map(d => ({ ...(d.data as Shift), id: d.id })) });
+    if (crewOnly) receive({ people: [self] });
+    else listen('members', docs => ({ people: docs.map(d => { const { name, role, admin: a, notify } = d.data as Person; return { id: d.id, name, role, admin: a, notify }; }).sort((a, b) => Number(b.admin) - Number(a.admin) || a.name.localeCompare(b.name)) }));
     listen('events', docs => { events = docs.map(d => ({ ...(d.data as Bare), id: d.id })); return merge(); });
     listen('covers', docs => { covers = new Map(docs.map(d => [d.id, d.data as { cover: string; soft: string }])); return merge(); });
+    if (crewOnly) { setCrewOn(true); setExtras(false); listen('crew', crewDocs); listen('shifts', shiftDocs, query(collection(db, 'shifts'), where('ready', '==', true))); return; }
     listen('demands', docs => ({ demands: docs.map(d => ({ ...(d.data as Demand), ...unpackLinks((d.data as Demand).link), id: d.id })) }));
     const extra = <T,>(q: Parameters<typeof query>[0], take: (docs: T[]) => Partial<AppData>) => stops.push(onSnapshot(q, s => { setExtras(true); receive(take(s.docs.map(d => ({ ...(d.data({ serverTimestamps: 'estimate' }) as object), id: d.id })) as T[])); }, e => { if (inside === uid && e.code === 'permission-denied') setExtras(false); }));
     extra<Omit<Note, 'at'> & { at: Timestamp }>(query(collection(db, 'notes'), orderBy('at', 'desc'), limit(300)), docs => ({ notes: docs.map(n => ({ ...n, at: n.at.toMillis() })) }));
     extra<Table>(collection(db, 'tables'), tables => ({ tables: tables.sort((a, b) => a.name.localeCompare(b.name)) }));
     extra<Row>(collection(db, 'rows'), rows => ({ rows }));
+    for (const [name, take] of [['crew', crewDocs], ['shifts', shiftDocs]] as const) stops.push(onSnapshot(collection(db, name), s => { setCrewOn(true); receive(take(s.docs.map(d => ({ id: d.id, data: d.data() })))); }, e => { if (inside === uid && e.code === 'permission-denied') setCrewOn(false); }));
   }
   const arts = (id: string) => query(collection(db, 'arts'), where('demandId', '==', id));
   media.current = {
@@ -75,7 +83,7 @@ export function startCloud(onFail: (text: string) => void) {
   };
   function watchInvites(on: boolean) {
     if (on === admin) return; admin = on; stopInvites?.(); stopInvites = null;
-    if (on) stopInvites = onSnapshot(query(collection(db, 'invites'), where('usedBy', '==', null)), s => receive({ invites: s.docs.map(d => { const v = d.data() as { name: string; role: Role; expires: Timestamp }; return { id: d.id, name: v.name, role: v.role, admin: false, notify: notifies(v.role), ...(v.expires.toMillis() < Date.now() ? { expired: true } : {}) }; }) }), () => {});
+    if (on) { const stopPasses = onSnapshot(collection(db, 'passes'), s => receive({ passes: s.docs.map(d => ({ id: d.id, expires: toIso((d.data().expires as Timestamp).toDate()) })).filter(p => p.expires >= toIso(new Date())) }), () => {}); const stopList = onSnapshot(query(collection(db, 'invites'), where('usedBy', '==', null)), s => receive({ invites: s.docs.map(d => { const v = d.data() as { name: string; role: Role; expires: Timestamp }; return { id: d.id, name: v.name, role: v.role, admin: false, notify: notifies(v.role), ...(v.expires.toMillis() < Date.now() ? { expired: true } : {}) }; }) }), () => {}); stopInvites = () => { stopPasses(); stopList(); }; }
   }
 
   let stopMe: Unsubscribe | null = null;
@@ -85,7 +93,7 @@ export function startCloud(onFail: (text: string) => void) {
     setAccount({ kind: 'carregando' });
     const offline = setTimeout(() => setAccount({ kind: 'erro', text: 'Sem resposta do servidor. Confira a internet.' }), 12000);
     stopMe = onSnapshot(doc(db, 'members', user.uid), { includeMetadataChanges: true }, s => {
-      if (s.exists()) { clearTimeout(offline); if (s.metadata.hasPendingWrites && inside !== user.uid) return; enter(user.uid); watchInvites((s.data() as Person).admin); }
+      if (s.exists()) { clearTimeout(offline); if (s.metadata.hasPendingWrites && inside !== user.uid) return; const { name, role, admin: a, notify } = s.data() as Person; enter(user.uid, { id: user.uid, name, role, admin: a, notify }); watchInvites(a); }
       else if (!s.metadata.fromCache) { clearTimeout(offline); leave(); setAccount({ kind: 'semlugar', email: user.email ?? '', name: user.displayName?.split(' ')[0] ?? '' }); }
     }, e => { clearTimeout(offline); setAccount({ kind: 'erro', text: e.code === 'permission-denied' ? 'O banco ainda não recebeu as regras do Daybreak.' : `Não consegui entrar (${e.code}).` }); });
   });
@@ -98,15 +106,17 @@ export function startCloud(onFail: (text: string) => void) {
     },
     async signOut() { stopMe?.(); leave(); await signOut(auth); if (EMULATOR === null) { await terminate(db); await clearIndexedDbPersistence(db).catch(() => {}); } location.replace(location.pathname + location.search); },
     async token() { return auth.currentUser?.getIdToken(); },
-    async look(code) {
+    async look(code, group) {
+      if (group) { const p = await getDocFromServer(doc(db, 'passes', code)); return !p.exists() ? 'invalido' : (p.data().expires as Timestamp).toMillis() < Date.now() ? 'venceu' : { name: '' }; }
       const s = await getDocFromServer(doc(db, 'invites', code));
       if (!s.exists()) return 'invalido';
       const v = s.data() as { name: string; usedBy: string | null; expires: Timestamp };
       return v.usedBy ? 'usado' : v.expires.toMillis() < Date.now() ? 'venceu' : { name: v.name };
     },
-    async join(name, code, owner) {
+    async join(name, code, kind) {
       const uid = auth.currentUser!.uid, batch = writeBatch(db), me = doc(db, 'members', uid);
-      if (owner) { batch.set(me, { name, role: 'produz', admin: true, notify: true, invite: code }); batch.set(doc(db, 'setup', 'owner'), { uid }); }
+      if (kind === 'equipe') batch.set(me, { name, role: 'equipe', admin: false, notify: false, invite: code });
+      else if (kind === 'dono') { batch.set(me, { name, role: 'produz', admin: true, notify: true, invite: code }); batch.set(doc(db, 'setup', 'owner'), { uid }); }
       else { const role = (await getDocFromServer(doc(db, 'invites', code))).data()!.role as Role; batch.set(me, { name, role, admin: false, notify: notifies(role), invite: code }); batch.update(doc(db, 'invites', code), { usedBy: uid }); }
       await batch.commit();
     },

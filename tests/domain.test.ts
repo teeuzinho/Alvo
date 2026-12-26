@@ -110,17 +110,17 @@ describe('convite', () => {
 
 describe('gravações no banco', () => {
   const ev1: EventItem = { id: 'e', name: 'A', date: '2027-01-01', time: '19:00', place: '', cover: 'c', soft: 's', lead: 2, roles: {} };
-  const base = { people: [], invites: [], events: [ev1], demands: [{ ...one({}), id: 'd', adjust: 'x' }], notes: [], tables: [], rows: [] };
+  const base = { people: [], invites: [], events: [ev1], demands: [{ ...one({}), id: 'd', adjust: 'x' }], notes: [], tables: [], rows: [], crew: [], shifts: [], passes: [] };
   it('manda só o que mudou', () => {
     expect(diff(base, base)).toEqual([]);
     expect(diff(base, { ...base, events: [{ ...ev1, name: 'B' }] })).toEqual([{ do: 'update', at: ['events', 'e'], data: { name: 'B' } }]);
     expect(diff(base, { ...base, events: [{ ...ev1, cover: 'z' }] })).toEqual([{ do: 'update', at: ['covers', 'e'], data: { cover: 'z' } }]);
-    const { adjust: _, ...d } = base.demands[0]!; expect(diff(base, { ...base, demands: [d], notes: [], tables: [], rows: [] })).toEqual([{ do: 'update', at: ['demands', 'd'], data: { adjust: undefined } }]);
-    expect(diff(base, { ...base, events: [], demands: [], notes: [], tables: [], rows: [] }).map(o => o.do)).toEqual(['delete', 'delete', 'delete']);
+    const { adjust: _, ...d } = base.demands[0]!; expect(diff(base, { ...base, demands: [d], notes: [], tables: [], rows: [], crew: [], shifts: [], passes: [] })).toEqual([{ do: 'update', at: ['demands', 'd'], data: { adjust: undefined } }]);
+    expect(diff(base, { ...base, events: [], demands: [], notes: [], tables: [], rows: [], crew: [], shifts: [], passes: [] }).map(o => o.do)).toEqual(['delete', 'delete', 'delete']);
   });
   it('código de convite é longo, único e lido de volta', () => {
     const a = inviteCode(); expect(a).toMatch(/^[\w-]{22}$/); expect(a).not.toBe(inviteCode());
-    expect(readCode(new URL(codeLink(a, 'https://x.io/#velho')).hash)).toEqual({ code: a, owner: false }); expect(readCode('#dono=' + a)?.owner).toBe(true); expect(readCode('#convite=curto')).toBeNull();
+    expect(readCode(new URL(codeLink(a, 'https://x.io/#velho')).hash)).toEqual({ code: a, kind: 'convite' }); expect(readCode('#dono=' + a)?.kind).toBe('dono'); expect(readCode('#equipe=' + a)?.kind).toBe('equipe'); expect(readCode('#convite=curto')).toBeNull();
   });
 });
 

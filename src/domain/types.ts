@@ -1,4 +1,4 @@
-export type Role = 'produz' | 'pede' | 'aprova' | 'acompanha';
+export type Role = 'produz' | 'pede' | 'aprova' | 'acompanha' | 'equipe';
 export type Status = 'fazer' | 'fazendo' | 'aprovacao' | 'pronto' | 'postado';
 export type Kind = 'arte' | 'video' | 'carrossel' | 'foto';
 
@@ -48,6 +48,10 @@ export interface Demand {
   offset?: number;
   /** Veio do pacote de comunicação: não faz parte da contagem. */
   kit?: boolean;
+  /** Pasta ou arquivo no Drive com o que ajuda a fazer. */
+  material?: string;
+  /** Só na avulsa: quem precisa aprovar. No evento, isso vem do evento. */
+  approver?: string;
   /** Último pedido de ajuste de quem aprova. */
   adjust?: string;
 }
@@ -66,6 +70,14 @@ export interface Column { id: string; name: string; type: 'texto' | 'numero' | '
 export interface Table { id: string; name: string; columns: Column[]; by: string }
 export interface Row { id: string; tableId: string; order: number; cells: Record<string, Cell> }
 
+/** Alguém da equipe de mídia. `uid` liga ao login, quando a pessoa já entrou pelo convite da equipe. */
+export interface CrewPerson { id: string; name: string; tasks: string[]; uid: string }
+export interface Slot { id: string; task: string; who: string; todo: string }
+/** Escala de um evento; o id é o do evento. Só aparece para a equipe quando `ready`. */
+export interface Shift { id: string; ready: boolean; call: string; note: string; slots: Slot[] }
+/** Convite da equipe de mídia: um link só para o grupo, que dá acesso apenas à escala. */
+export interface GroupPass { id: string; expires: string }
+
 export interface AppData {
   people: Person[];
   /** Quem foi convidado e ainda não entrou. */
@@ -75,4 +87,7 @@ export interface AppData {
   notes: Note[];
   tables: Table[];
   rows: Row[];
+  crew: CrewPerson[];
+  shifts: Shift[];
+  passes: GroupPass[];
 }

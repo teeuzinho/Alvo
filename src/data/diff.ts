@@ -42,5 +42,8 @@ export function diff(was: AppData, now: AppData): Op[] {
     ...compare('notes', was.notes, now.notes, ({ id: _, at: _at, ...n }) => n),
     ...compare('tables', was.tables, now.tables, ({ id: _, ...t }) => t),
     ...compare('rows', was.rows, now.rows, ({ id: _, ...r }) => r).map(op => cellByCell(op, was)),
+    ...compare('crew', was.crew, now.crew, ({ id: _, ...c }) => c),
+    ...compare('shifts', was.shifts, now.shifts, ({ id: _, ...s }) => s),
+    ...compare('passes', was.passes, now.passes, () => ({})),
   ];
 }

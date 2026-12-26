@@ -15,8 +15,8 @@ export interface Door {
   signOut(): Promise<void>;
   /** Credencial curta da pessoa, para a ponte do Drive conferir quem é. */
   token(): Promise<string | undefined>;
-  look(code: string): Promise<Pass>;
-  join(name: string, code: string, owner: boolean): Promise<void>;
+  look(code: string, group?: boolean): Promise<Pass>;
+  join(name: string, code: string, kind: 'convite' | 'dono' | 'equipe'): Promise<void>;
 }
 let account: Account = { kind: 'carregando' };
 const listeners = new Set<() => void>();
@@ -26,4 +26,8 @@ export const useAccount = () => useSyncExternalStore(l => { listeners.add(l); re
 let extras: boolean | null = CLOUD ? null : true;
 export const setExtras = (on: boolean) => { if (extras === on) return; extras = on; listeners.forEach(l => l()); };
 export const useExtras = () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => extras);
+/** O mesmo para a equipe de mídia, a escala e a demanda avulsa. */
+let crewOn: boolean | null = CLOUD ? null : true;
+export const setCrewOn = (on: boolean) => { if (crewOn === on) return; crewOn = on; listeners.forEach(l => l()); };
+export const useCrewOn = () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => crewOn);
 export const door: { current: Door | null } = { current: null };

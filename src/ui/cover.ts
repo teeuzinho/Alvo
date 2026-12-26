@@ -23,6 +23,14 @@ export async function readCover(file: File): Promise<{ cover: string; soft: stri
     return { cover, soft: soft.toDataURL('image/jpeg', .8) };
   } finally { URL.revokeObjectURL(url); }
 }
+const LIGHTS = [['#ffb05c', '#e8401a', '#3a0d06'], ['#7fd0ff', '#2c5fd6', '#0b1238'], ['#c9a2ff', '#7a35d8', '#1f0a3d'], ['#7ff0c0', '#0f8f78', '#04251f'], ['#ffd37a', '#d2851c', '#331a03'], ['#ff9ab0', '#d32a5c', '#330617']];
+/** Evento sem foto ganha uma capa de luz, para a agenda do ano ser rápida de montar. */
+export function plainCover(): { cover: string; soft: string } {
+  const [a, b, d] = LIGHTS[crypto.getRandomValues(new Uint8Array(1))[0]! % LIGHTS.length]!, c = document.createElement('canvas'); c.width = 600; c.height = 800;
+  const g = c.getContext('2d')!, back = g.createLinearGradient(0, 0, 300, 800); back.addColorStop(0, b!); back.addColorStop(1, d!); g.fillStyle = back; g.fillRect(0, 0, 600, 800);
+  const sun = g.createRadialGradient(410, 250, 10, 410, 250, 420); sun.addColorStop(0, a!); sun.addColorStop(.3, a + 'aa'); sun.addColorStop(1, a + '00'); g.fillStyle = sun; g.fillRect(0, 0, 600, 800);
+  const small = paint(c, 72, 96); calm(small); return { cover: c.toDataURL('image/jpeg', .85), soft: small.toDataURL('image/jpeg', .8) };
+}
 /** Quadro de um vídeo, para a prévia. O arquivo inteiro nunca sai do aparelho por aqui. */
 async function frame(url: string): Promise<{ src: HTMLVideoElement; w: number; h: number }> {
   const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;

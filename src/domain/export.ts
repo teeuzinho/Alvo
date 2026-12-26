@@ -1,11 +1,12 @@
 import { addDays, daysUntil } from './dates';
 import type { Demand, EventItem, Person, Row, Table } from './types';
+import { eventOf } from './solo';
 import { byWhen, dueDate, isReady, STATUS_LABEL } from './workflow';
 import { clock, serial, xlsx, type Tone, type XCell } from './xlsx';
 
 /** Demandas no mesmo modelo da planilha "Agenda ministerial": Agenda e Próximos, com as mesmas colunas e cores. */
 export function exportAgenda(demands: Demand[], events: EventItem[], people: Person[], today: string) {
-  const ev = (d: Demand) => events.find(e => e.id === d.eventId), who = (id: string) => people.find(p => p.id === id)?.name ?? '', list = [...demands].sort(byWhen);
+  const ev = (d: Demand) => eventOf(d, events), who = (id: string) => people.find(p => p.id === id)?.name ?? '', list = [...demands].sort(byWhen);
   const tone = (d: Demand): Tone => { if (isReady(d)) return 'done'; const n = daysUntil(dueDate(d, ev(d)), today); return n < 0 ? 'late' : n <= 2 ? 'soon' : 'normal'; };
   const rows = list.map((d): XCell[] => { const t = tone(d); return [{ v: d.title, as: 'title', tone: t }, { v: d.link, as: 'link', tone: t }, { v: serial(d.date), as: 'date', tone: t }, { v: clock(d.time), as: 'time', tone: t }, { v: serial(dueDate(d, ev(d))), as: 'due', tone: t }, { v: who(d.ownerId), as: 'center', tone: t }, { v: isReady(d) ? 'Sim' : '', as: 'center', tone: t }, { v: ev(d)?.name ?? '', tone: t }, { v: STATUS_LABEL[d.status], as: 'center', tone: t }]; });
   const open = list.filter(d => !isReady(d)).sort((a, b) => dueDate(a, ev(a)).localeCompare(dueDate(b, ev(b)))), late = open.filter(d => tone(d) === 'late').length, week = open.filter(d => { const x = dueDate(d, ev(d)); return x >= today && x < addDays(today, 7); }).length;

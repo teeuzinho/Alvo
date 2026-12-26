@@ -5,16 +5,17 @@ import { daysUntil, hour, isIso, relativeDay } from '../domain/dates';
 import type { Demand, Kind, Status } from '../domain/types';
 import { can, dueDate, flow, isLate, isReady, KIND_LABEL, STATUS_LABEL, upcoming } from '../domain/workflow';
 import { driveOn, fileLink } from '../data/drive';
+import { eventOf, isSolo, SOLO_KINDS } from '../domain/solo';
 import { cleanLink, fits } from '../domain/refs';
-import { Danger, Sheet, toast } from '../ui/kit';
+import { Danger, Icon, Segmented, Sheet, toast } from '../ui/kit';
 import { SendButton } from '../ui/files';
 import { Refs } from '../ui/refs';
-import { useExtras } from '../data/account';
+import { useCrewOn, useExtras } from '../data/account';
 import { media, useArts } from '../data/media';
 import { ArtsPanel, Talk } from './review';
 
 export function useStatus(d: Demand) {
-  const { me } = useSession(), { events, people } = useData(), event = events.find(e => e.id === d.eventId);
+  const { me } = useSession(), { events, people } = useData(), event = eventOf(d, events);
   const steps = event ? flow(event, people) : [], may = (s: Status) => !!event && can.setStatus(me, event, d, s, people);
   const next = steps[steps.indexOf(d.status) + 1];
   const set = (status: Status, adjust?: string) => { const { adjust: _old, ...rest } = d; if (!actions.saveDemand({ ...rest, status, ...(adjust ? { adjust } : {}) })) toast('Não coube na memória do aparelho'); };
@@ -73,6 +74,7 @@ function DemandDetail({ d, onClose }: { d: Demand; onClose: () => void }) {
       <div className="glass" style={{ padding: '4px 18px', marginBottom: 14 }}>
         {([['Evento', event.name], ['Vai ao ar', `${relativeDay(d.date, today)} às ${hour(d.time)}`], ['Arte pronta até', relativeDay(dueDate(d, event), today)], ['Tipo', KIND_LABEL[d.kind]], ['Quem faz', name(d.ownerId)], ['Quem pediu', name(d.askedBy)]] as const).map(([k, v], i) => <div className="who" key={k} style={i ? undefined : { borderTop: 0 }}><small>{k}</small><div style={{ textAlign: 'right' }}>{v}</div></div>)}
       </div>
+      {d.material && <a className="btn" style={{ textDecoration: 'none', marginBottom: 16 }} href={d.material} target="_blank" rel="noopener noreferrer"><Icon name="folder" size={20} />Abrir o material no Drive</a>}
       {extras && <ArtsPanel d={d} edit={work} />}
       {d.note && <p style={{ marginBottom: 14, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{d.note}</p>}
       {(d.refs?.length || work || d.askedBy === me.id) ? <><p className="lb">Referências</p><Refs refs={d.refs ?? []} art={d.link} onChange={work || d.askedBy === me.id ? refs => { const { refs: _r, ...rest } = d; if (!actions.saveDemand({ ...rest, ...(refs.length ? { refs } : {}) })) toast('Não coube na memória do aparelho'); } : undefined} /></> : null}
@@ -86,7 +88,8 @@ function DemandDetail({ d, onClose }: { d: Demand; onClose: () => void }) {
 const field = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 export function DemandForm({ demand, eventId, date: day, onClose }: { demand?: Demand; eventId?: string; date?: string; onClose: () => void }) {
   const { me, today } = useSession(), { events, people } = useData(), [kind, setKind] = useState<Kind>(demand?.kind ?? 'arte'), [refs, setRefs] = useState(demand?.refs ?? []);
-  const list = (demand ? events : upcoming(events, today)).filter(e => can.createDemand(me, e) || e.id === demand?.eventId), first = eventId ?? list[0]?.id;
+  const list = (demand ? events : upcoming(events, today)).filter(e => can.createDemand(me, e) || e.id === demand?.eventId), first = eventId ?? list[0]?.id, open = useCrewOn(), [solo, setSolo] = useState(demand ? isSolo(demand) : !first);
+  const kinds = (solo ? SOLO_KINDS : Object.keys(KIND_LABEL)) as Kind[], leaders = people.filter(p => p.role === 'acompanha' || p.role === 'aprova');
   const makers = people.filter(p => p.role === 'produz' || p.role === 'pede');
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -94,20 +97,26 @@ export function DemandForm({ demand, eventId, date: day, onClose }: { demand?: D
     if (!title || !isIso(date)) return toast('Coloque o que é e o dia');
     if (link) { const ok = cleanLink(link); if (!ok) return toast('Confira o link da arte'); link = ok; }
     const pasted = field(f, 'ref'), extra = pasted ? cleanLink(pasted) : null, all = extra && !refs.includes(extra) ? [...refs, extra] : refs;
-    const { offset: _off, refs: _refs, ...base } = demand ?? { id: newId(), eventId: field(f, 'event'), status: 'fazer' as Status, askedBy: me.id };
-    const next: Demand = { ...base, title, kind, date, time: field(f, 'time') || '19:00', ownerId: field(f, 'owner'), note: field(f, 'note'), link, ...(all.length ? { refs: all } : {}) };
+    let material = field(f, 'material'); if (material) { const ok = cleanLink(material); if (!ok) return toast('Confira o link do material'); material = ok; }
+    const approver = solo ? field(f, 'approver') : '';
+    const { offset: _off, refs: _refs, material: _mat, approver: _apr, ...base } = demand ?? { id: newId(), eventId: solo ? '' : field(f, 'event'), status: 'fazer' as Status, askedBy: me.id };
+    const next: Demand = { ...base, title, kind, date, time: field(f, 'time') || '19:00', ownerId: field(f, 'owner'), note: field(f, 'note'), link, ...(material ? { material } : {}), ...(approver ? { approver } : {}), ...(all.length ? { refs: all } : {}) };
+    if (!approver && solo && next.status === 'aprovacao') next.status = 'fazendo';
     if (demand?.offset !== undefined && demand.date === date) next.offset = demand.offset; // mudou o dia à mão: deixa de seguir o evento
     toast(actions.saveDemand(next) ? (demand ? 'Demanda salva' : 'Demanda criada') : 'Não coube na memória do aparelho'); onClose();
   }
-  if (!first) return <Sheet title="Nova demanda" onClose={onClose}><p className="lb">Crie um evento primeiro. As demandas ficam dentro dele.</p></Sheet>;
+  if (!first && !open) return <Sheet title="Nova demanda" onClose={onClose}><p className="lb">Crie um evento primeiro. As demandas ficam dentro dele.</p></Sheet>;
   return (
     <Sheet title={demand ? 'Editar demanda' : 'Nova demanda'} onClose={onClose}>
       <form onSubmit={submit}>
-        {!demand && <label className="f">Evento<select name="event" defaultValue={first}>{list.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>}
+        {!demand && open && list.length > 0 && <Segmented label="De onde é" value={solo ? 'avulsa' : 'evento'} onChange={v => { setSolo(v === 'avulsa'); if (v === 'avulsa' && kind !== 'video') setKind('arte'); }} options={[{ id: 'evento', text: 'De um evento' }, { id: 'avulsa', text: 'Avulsa' }]} />}
+        {!demand && !solo && <label className="f">Evento<select name="event" defaultValue={first}>{list.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>}
         <label className="f">O que precisa?<input name="title" maxLength={80} defaultValue={demand?.title} placeholder="Convite para os visitantes" autoComplete="off" /></label>
-        <p className="lb">Tipo</p><div className="chips">{(Object.keys(KIND_LABEL) as Kind[]).map(k => <button type="button" key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>)}</div>
-        <div className="two"><label className="f">Dia do post<input name="date" type="date" defaultValue={demand?.date ?? day} /></label><label className="f">Hora<input name="time" type="time" defaultValue={demand?.time ?? '19:00'} /></label></div>
+        <p className="lb">Tipo</p><div className="chips">{kinds.map(k => <button type="button" key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>)}</div>
+        <div className="two"><label className="f">{solo ? 'Para quando' : 'Dia do post'}<input name="date" type="date" defaultValue={demand?.date ?? day} /></label><label className="f">Hora<input name="time" type="time" defaultValue={demand?.time ?? '19:00'} /></label></div>
         <label className="f">Quem faz<select name="owner" defaultValue={demand?.ownerId ?? makers.find(p => p.role === 'produz')?.id}>{makers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        {solo && <label className="f">Quem aprova<select name="approver" defaultValue={demand?.approver ?? ''}><option value="">Ninguém, pode seguir direto</option>{leaders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+        {open && <label className="f">Link do material no Drive<input name="material" inputMode="url" defaultValue={demand?.material} placeholder="Pasta com fotos, logo ou textos" autoComplete="off" /></label>}
         <p className="lb">Referências</p><Refs refs={refs} art={demand?.link} onChange={setRefs} />
         <label className="f">Mensagem<textarea name="note" maxLength={600} defaultValue={demand?.note} placeholder="Explique a ideia, o texto ou o que não pode faltar" /></label>
         <label className="f">Link da arte pronta<input name="link" inputMode="url" defaultValue={demand?.link} placeholder="Quando estiver pronta" autoComplete="off" /></label>

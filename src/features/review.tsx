@@ -4,6 +4,7 @@ import { useExtras } from '../data/account';
 import { media, useArts, type Art } from '../data/media';
 import { actions, newId, useData } from '../data/store';
 import { hour, relativeDay } from '../domain/dates';
+import { eventOf } from '../domain/solo';
 import type { Demand } from '../domain/types';
 import { can, KIND_LABEL } from '../domain/workflow';
 import { readArt } from '../ui/cover';
@@ -28,7 +29,7 @@ export function PreviewScreen({ d, arts, onClose }: { d: Demand; arts: Art[]; on
 /** A pilha é fixada na abertura: o que chegar depois espera a próxima. */
 export function Review({ first, onClose }: { first: string; onClose: () => void }) {
   const { me } = useSession(), { demands, events } = useData(), extras = useExtras();
-  const [stack] = useState(() => { const all = demands.filter(d => { const e = events.find(x => x.id === d.eventId); return e && d.status === 'aprovacao' && can.approve(me, e); }).sort((a, b) => a.date.localeCompare(b.date)).map(d => d.id); return [first, ...all.filter(id => id !== first)]; });
+  const [stack] = useState(() => { const all = demands.filter(d => { const e = eventOf(d, events); return e && d.status === 'aprovacao' && can.approve(me, e); }).sort((a, b) => a.date.localeCompare(b.date)).map(d => d.id); return [first, ...all.filter(id => id !== first)]; });
   const [n, setN] = useState(0), [undo, setUndo] = useState<{ id: string; text: string } | null>(null), wait = useRef<{ run: () => void; timer: number } | null>(null);
   const settle = () => { const w = wait.current; if (!w) return; wait.current = null; clearTimeout(w.timer); w.run(); };
   // O sim só é gravado depois de alguns segundos: dá para desfazer um arrasto sem querer.
@@ -49,7 +50,7 @@ export function Review({ first, onClose }: { first: string; onClose: () => void 
 }
 
 function Card({ d, n, total, notes, onDecide, onClose }: { d: Demand; n: number; total: number; notes: boolean; onDecide: (d: Demand, ok: boolean, text: string) => void; onClose: () => void }) {
-  const { today } = useSession(), { events, notes: all, people } = useData(), event = events.find(e => e.id === d.eventId), arts = useArts(d), extra = useExtras();
+  const { today } = useSession(), { events, notes: all, people } = useData(), event = eventOf(d, events), arts = useArts(d), extra = useExtras();
   const [look, setLook] = useState<Look>('feed'), [at, setAt] = useState(0), [text, setText] = useState(''), [ask, setAsk] = useState<'' | 'ajuste' | 'nota'>('');
   const card = useRef<HTMLDivElement>(null), from = useRef<{ x: number; y: number; t: number } | null>(null), moved = useRef(false), last = all.filter(x => x.demandId === d.id).at(-1);
   useEffect(() => { if (arts) setLook(start(arts)); }, [arts]);

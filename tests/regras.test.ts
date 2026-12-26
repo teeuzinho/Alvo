@@ -1,6 +1,6 @@
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
-import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, setDoc, serverTimestamp, Timestamp, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
+import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, query, setDoc, serverTimestamp, Timestamp, updateDoc, where, writeBatch, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // Roda no simulador oficial: npm run test:nuvem
@@ -74,6 +74,24 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('regras do banco', () => {
     await updateDoc(doc(produtor.db, 'rows', 'r1'), { 'cells.a': 'y' }); await no(updateDoc(doc(lider.db, 'rows', 'r1'), { 'cells.a': 'z' })); await no(setDoc(doc(bia.db, 'rows', 'solta'), { tableId: 'nada', order: 1, cells: {} })); await no(setDoc(doc(lider.db, 'tables', 't2'), table(lider))); await no(deleteDoc(doc(produtor.db, 'tables', 't1')));
     const d = writeBatch(bia.db); d.delete(doc(bia.db, 'tables', 't1')); for (let i = 0; i < 12; i++) d.delete(doc(bia.db, 'rows', `r${i}`)); await d.commit();
     await setDoc(doc(bia.db, 'devices', bia.uid), { tokens: ['t'], at: serverTimestamp() }); await no(getDoc(doc(dona.db, 'devices', bia.uid)));
+  });
+  it('equipe de mídia: entra pelo link do grupo e só enxerga a escala definida', async () => {
+    const pass = (w: Who, c: string, days = 80) => setDoc(doc(w.db, 'passes', c), { by: w.uid, expires: soon(days) }), join = (w: Who, c: string, over = {}) => setDoc(doc(w.db, 'members', w.uid), { name: 'Nina', role: 'equipe', admin: false, notify: false, invite: c, ...over });
+    const nina = await as('nina'), davi = await as('davi');
+    await no(pass(produtor, code('grupo'))); await pass(dona, code('grupo')); await no(pass(dona, code('eterno2'), 200)); await pass(dona, code('velho'), -1); await no(getDocs(collection(nina.db, 'passes')));
+    await no(join(nina, code('velho'))); await no(join(nina, code('grupo'), { role: 'produz' })); await no(join(nina, code('grupo'), { admin: true })); await join(nina, code('grupo')); await join(davi, code('grupo'));
+    for (const c of ['demands', 'arts', 'notes', 'tables', 'rows', 'members', 'invites', 'shifts']) await no(getDocs(collection(nina.db, c))); await getDocs(collection(nina.db, 'events')); await getDocs(collection(nina.db, 'covers')); await no(getDoc(doc(nina.db, 'demands', 'c0'))); await no(getDoc(doc(nina.db, 'members', dona.uid)));
+    const pessoa = (name: string) => ({ name, tasks: ['Fotos'], uid: '' }); await setDoc(doc(produtor.db, 'crew', 'm1'), pessoa('Nina')); await setDoc(doc(dona.db, 'crew', 'm2'), pessoa('Davi')); await no(setDoc(doc(lider.db, 'crew', 'm3'), pessoa('X')));
+    await no(updateDoc(doc(nina.db, 'crew', 'm1'), { uid: davi.uid })); await no(updateDoc(doc(nina.db, 'crew', 'm1'), { uid: nina.uid, name: 'X' })); await updateDoc(doc(nina.db, 'crew', 'm1'), { uid: nina.uid }); await no(updateDoc(doc(davi.db, 'crew', 'm1'), { uid: davi.uid })); await no(setDoc(doc(davi.db, 'crew', davi.uid), { ...pessoa('Davi'), uid: davi.uid })); await setDoc(doc(davi.db, 'crew', davi.uid), { name: 'Davi', tasks: [], uid: davi.uid }); await no(deleteDoc(doc(davi.db, 'crew', davi.uid)));
+    const shift = { ready: false, call: '18:00', note: '', slots: [{ id: 's', task: 'Fotos', who: 'm1', todo: '' }] }, seen = () => getDocs(query(collection(nina.db, 'shifts'), where('ready', '==', true)));
+    await setDoc(doc(produtor.db, 'shifts', 'ev'), shift); await no(setDoc(doc(nina.db, 'shifts', 'ap'), shift)); await no(setDoc(doc(dona.db, 'shifts', 'nada'), shift)); expect((await seen()).size).toBe(0); await no(getDoc(doc(nina.db, 'shifts', 'ev'))); await updateDoc(doc(dona.db, 'shifts', 'ev'), { ready: true }); expect((await seen()).size).toBe(1); await getDocs(collection(lider.db, 'shifts'));
+    await no(setDoc(doc(nina.db, 'notes', 'nx'), { demandId: 'a1', by: nina.uid, text: 'Oi', at: serverTimestamp() })); await no(setDoc(doc(nina.db, 'demands', 'nd'), demand(nina.uid, nina.uid)));
+  });
+  it('demanda avulsa: só arte ou vídeo, e respeita quem aprova', async () => {
+    const solo = (o = {}) => ({ ...demand(bia.uid, bia.uid, ''), ...o }), d = (w: Who) => doc(w.db, 'demands', 'so1');
+    await no(setDoc(d(bia), solo({ kind: 'carrossel' }))); await no(setDoc(d(bia), solo({ material: 'http://x' }))); await no(setDoc(doc(lider.db, 'demands', 'so9'), { ...solo(), askedBy: lider.uid })); await no(setDoc(doc(bia.db, 'demands', 'so8'), { ...demand(bia.uid, bia.uid), approver: lider.uid }));
+    await setDoc(d(bia), solo({ material: 'https://drive.google.com/x', approver: lider.uid })); await no(updateDoc(d(bia), { status: 'pronto' })); await no(updateDoc(d(produtor), { approver: '' })); await updateDoc(d(produtor), { status: 'aprovacao' }); await no(updateDoc(d(produtor), { status: 'postado' })); await updateDoc(d(lider), { status: 'pronto' });
+    await setDoc(doc(bia.db, 'demands', 'so2'), solo()); await updateDoc(doc(bia.db, 'demands', 'so2'), { status: 'pronto' }); await setDoc(doc(bia.db, 'arts', 'sx'), { demandId: 'so2', n: 0, image: 'data:image/jpeg;base64,AA', video: false, by: bia.uid });
   });
   it('quem sai da equipe perde o acesso na hora', async () => { await deleteDoc(doc(dona.db, 'members', bia.uid)); await no(getDocs(collection(bia.db, 'events'))); });
 });

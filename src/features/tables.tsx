@@ -6,13 +6,14 @@ import { daysUntil, hour, parse } from '../domain/dates';
 import { exportAgenda, exportTable, hand } from '../domain/export';
 import { cleanLink, describe } from '../domain/refs';
 import { empty, footer, LIMITS, money, rowsOf, sortRows, TEMPLATES, toNumber, TYPE_LABEL } from '../domain/tables';
-import type { Cell, Column, Person, Row, Table } from '../domain/types';
-import { byWhen, dueDate, isLate } from '../domain/workflow';
+import { eventOf, isSolo } from '../domain/solo';
+import type { Cell, Column, Row, Table } from '../domain/types';
+import { byWhen, dueDate, isLate, isMaker, isStaff } from '../domain/workflow';
 import { Avatar, Danger, Icon, Segmented, Sheet, toast } from '../ui/kit';
 import { Rise } from '../ui/rise';
 import { StatusTag } from './demands';
 
-const maker = (p: Person) => p.admin || p.role === 'produz' || p.role === 'pede';
+const maker = isMaker;
 const HUES = ['#ffb38a', '#8debb4', '#ff9384', '#8fccff', '#ffd694', '#c9b0ff'];
 const hue = (c: Column, v: Cell | undefined) => HUES[Math.max(0, c.options?.indexOf(String(v)) ?? 0) % HUES.length]!;
 const shortDay = (iso: string) => parse(iso).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '');
@@ -43,7 +44,7 @@ function NewTable({ onClose, onDone }: { onClose: () => void; onDone: (id: strin
 function CellInput({ c, v, label, onSave }: { c: Column; v: Cell | undefined; label: string; onSave: (v: Cell) => void }) {
   const { people } = useData(), [draft, setDraft] = useState<string | null>(null), shown = typeof v === 'number' ? money(v) : String(v ?? '');
   if (c.type === 'feito') return <button type="button" role="checkbox" aria-checked={v === true} aria-label={label} className="ck" onClick={() => onSave(v !== true)}><i>{v === true && <Icon name="check" size={17} />}</i></button>;
-  if (c.type === 'pessoa') { const p = people.find(x => x.id === v); return <span className="cs">{p ? <><Avatar person={p} small /><span aria-hidden="true">{p.name}</span></> : <span aria-hidden="true" className="ph0">Escolher</span>}<select aria-label={label} value={p ? p.id : ''} onChange={e => onSave(e.target.value)}><option value="">Ninguém</option>{people.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></span>; }
+  if (c.type === 'pessoa') { const p = people.find(x => x.id === v); return <span className="cs">{p ? <><Avatar person={p} small /><span aria-hidden="true">{p.name}</span></> : <span aria-hidden="true" className="ph0">Escolher</span>}<select aria-label={label} value={p ? p.id : ''} onChange={e => onSave(e.target.value)}><option value="">Ninguém</option>{people.filter(isStaff).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></span>; }
   if (c.type === 'opcao') return <span className="cs">{v ? <em style={{ ['--h' as string]: hue(c, v) }} aria-hidden="true">{String(v)}</em> : <span aria-hidden="true" className="ph0">Escolher</span>}<select aria-label={label} value={String(v ?? '')} onChange={e => onSave(e.target.value)}><option value="">Sem opção</option>{(c.options ?? []).map(o => <option key={o}>{o}</option>)}</select></span>;
   if (c.type === 'data') return <span className="cs">{v ? <span aria-hidden="true">{shortDay(String(v))}</span> : <span aria-hidden="true" className="ph0">Dia</span>}<input type="date" aria-label={label} value={String(v ?? '')} onChange={e => onSave(e.target.value)} onClick={e => { try { e.currentTarget.showPicker(); } catch { /* abre sozinho no iPhone */ } }} /></span>;
   const done = () => { if (draft === null) return; const t = draft.trim(); setDraft(null); if (t === shown) return; if (c.type === 'numero') { const n = toNumber(t); if (t && n === '') { toast('Use só números'); return; } onSave(n); } else if (c.type === 'link') { const l = t ? cleanLink(t) : ''; if (l === null) { toast('Confira o link'); return; } onSave(l); } else onSave(t); };
@@ -93,10 +94,10 @@ function ColumnSheet({ t, c, can, onSort, onClose }: { t: Table; c?: Column; can
 }
 
 function Live({ onBack }: { onBack: () => void }) {
-  const { today, openDemand } = useSession(), { demands, events, people } = useData(), [ev, setEv] = useState(''), ids = events.filter(e => demands.some(d => d.eventId === e.id)), list = demands.filter(d => !ev || d.eventId === ev).sort(byWhen), of = (id: string) => events.find(e => e.id === id), title = ev ? of(ev)?.name ?? 'Demandas' : 'Agenda ministerial';
+  const { today, openDemand } = useSession(), { demands, events, people } = useData(), [ev, setEv] = useState(''), ids = events.filter(e => demands.some(d => d.eventId === e.id)), list = demands.filter(d => !ev || (ev === '-' ? isSolo(d) : d.eventId === ev)).sort(byWhen), of = (id: string) => events.find(e => e.id === id), title = ev ? of(ev)?.name ?? 'Demandas' : 'Agenda ministerial';
   return (
     <main className="page wide"><div className="bar"><button type="button" className="back" onClick={onBack}><Icon name="prev" size={20} />Voltar</button><span /><button type="button" className="back" style={{ padding: '0 18px' }} onClick={() => send(() => exportAgenda(list, events, people, today), title)}>Exportar</button></div><Rise text="Demandas" max={17} />
-      <div className="chips" role="group" aria-label="Filtrar por evento">{[{ id: '', name: 'Todos' }, ...ids].map(e => <button type="button" key={e.id} aria-pressed={e.id === ev} onClick={() => setEv(e.id)}>{e.name}</button>)}</div>
-      <div className="tbw" role="region" aria-label="Todas as demandas" tabIndex={0}><table className="tb"><thead><tr>{['Título', 'Situação', 'Vai ao ar', 'Entregar até', 'Quem', 'Evento'].map(h => <th scope="col" key={h}><span>{h}</span></th>)}</tr></thead><tbody>{list.map(d => { const e = of(d.eventId), p = people.find(x => x.id === d.ownerId), late = isLate(d, e, today); return <tr key={d.id} className={d.status === 'postado' ? 'done' : undefined}><th scope="row"><button type="button" onClick={() => openDemand(d)}>{d.title}</button></th><td><StatusTag status={d.status} /></td><td>{shortDay(d.date)}, {hour(d.time)}</td><td className={late ? 'late' : undefined}>{shortDay(dueDate(d, e))}{late && daysUntil(d.date, today) >= 0 && ', atrasada'}</td><td>{p && <span className="cv"><Avatar person={p} small />{p.name}</span>}</td><td>{e?.name}</td></tr>; })}</tbody></table></div>
+      <div className="chips" role="group" aria-label="Filtrar por evento">{[{ id: '', name: 'Todos' }, ...ids, ...(demands.some(isSolo) ? [{ id: '-', name: 'Avulsas' }] : [])].map(e => <button type="button" key={e.id} aria-pressed={e.id === ev} onClick={() => setEv(e.id)}>{e.name}</button>)}</div>
+      <div className="tbw" role="region" aria-label="Todas as demandas" tabIndex={0}><table className="tb"><thead><tr>{['Título', 'Situação', 'Vai ao ar', 'Entregar até', 'Quem', 'Evento'].map(h => <th scope="col" key={h}><span>{h}</span></th>)}</tr></thead><tbody>{list.map(d => { const e = eventOf(d, events), p = people.find(x => x.id === d.ownerId), late = isLate(d, e, today); return <tr key={d.id} className={d.status === 'postado' ? 'done' : undefined}><th scope="row"><button type="button" onClick={() => openDemand(d)}>{d.title}</button></th><td><StatusTag status={d.status} /></td><td>{shortDay(d.date)}, {hour(d.time)}</td><td className={late ? 'late' : undefined}>{shortDay(dueDate(d, e))}{late && daysUntil(d.date, today) >= 0 && ', atrasada'}</td><td>{p && <span className="cv"><Avatar person={p} small />{p.name}</span>}</td><td>{e?.name}</td></tr>; })}</tbody></table></div>
       {!list.length && <p className="none">Nenhuma demanda ainda.</p>}</main>);
 }
