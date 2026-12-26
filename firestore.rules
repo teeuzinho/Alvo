@@ -8,6 +8,8 @@ service cloud.firestore {
     function admin() { return inTeam() && me().admin == true; }
     function isRole(r) { return r in ['produz', 'pede', 'aprova', 'acompanha']; }
     function text(v, max) { return v is string && v.size() <= max; }
+    function evRole(eventId) { return getAfter(at('events', eventId)).data.roles.get(request.auth.uid, me().role); }
+    function maker() { return inTeam() && (me().admin == true || me().role in ['produz', 'pede']); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     match /members/{id} {
@@ -71,7 +73,7 @@ service cloud.firestore {
 
     match /demands/{id} {
       function ok(d) {
-        return d.keys().hasOnly(['eventId', 'title', 'kind', 'date', 'time', 'status', 'ownerId', 'askedBy', 'note', 'link', 'offset', 'adjust'])
+        return d.keys().hasOnly(['eventId', 'title', 'kind', 'date', 'time', 'status', 'ownerId', 'askedBy', 'note', 'link', 'offset', 'adjust', 'refs', 'kit'])
           && text(d.title, 80) && d.title.size() > 0 && d.kind in ['arte', 'video', 'carrossel', 'foto']
           && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && text(d.time, 5) && text(d.note, 600) && text(d.link, 2000)
           && (d.link == '' || d.link.matches('https://.*')) && text(d.ownerId, 128)
@@ -93,6 +95,48 @@ service cloud.firestore {
       allow update: if inTeam() && ok(request.resource.data) && !changed().hasAny(['eventId', 'askedBy'])
         && (approves() || (works(resource.data) && !skips()) || (resource.data.askedBy == request.auth.uid && role(resource.data) in ['produz', 'pede'] && !changed().hasAny(['status'])));
       allow delete: if inTeam() && (me().admin == true || works(resource.data) || (resource.data.askedBy == request.auth.uid && role(resource.data) == 'pede'));
+    }
+
+    // Imagens da previa: quem mexe na demanda coloca; a equipe ve.
+    match /arts/{id} {
+      function edits(demandId) {
+        let d = get(at('demands', demandId)).data;
+        return me().admin == true || evRole(d.eventId) == 'produz' || (evRole(d.eventId) == 'pede' && d.ownerId == request.auth.uid);
+      }
+      allow read: if inTeam();
+      allow create: if inTeam() && request.resource.data.keys().hasOnly(['demandId', 'n', 'image', 'video', 'by']) && request.resource.data.by == request.auth.uid
+        && request.resource.data.n is int && request.resource.data.n >= 0 && request.resource.data.n < 20 && request.resource.data.video is bool
+        && request.resource.data.image.matches('data:image/jpeg;base64,.*') && edits(request.resource.data.demandId);
+      allow delete: if inTeam() && (me().admin == true || resource.data.by == request.auth.uid || edits(resource.data.demandId));
+    }
+
+    // Observacoes: todos da equipe escrevem, ninguem altera a do outro.
+    match /notes/{id} {
+      allow read: if inTeam();
+      allow create: if inTeam() && request.resource.data.keys().hasOnly(['demandId', 'by', 'text', 'at']) && request.resource.data.by == request.auth.uid
+        && text(request.resource.data.text, 500) && request.resource.data.text.size() > 0 && request.resource.data.at == request.time && exists(at('demands', request.resource.data.demandId));
+      allow delete: if inTeam() && (me().admin == true || resource.data.by == request.auth.uid || !existsAfter(at('demands', resource.data.demandId)));
+    }
+
+    match /tables/{id} {
+      function ok(d) { return d.keys().hasOnly(['name', 'columns', 'by']) && text(d.name, 60) && d.name.size() > 0 && d.columns is list && d.columns.size() > 0 && d.columns.size() <= 12; }
+      allow read: if inTeam();
+      allow create: if maker() && ok(request.resource.data) && request.resource.data.by == request.auth.uid;
+      allow update: if maker() && ok(request.resource.data) && !changed().hasAny(['by']);
+      allow delete: if inTeam() && (me().admin == true || resource.data.by == request.auth.uid);
+    }
+    match /rows/{id} {
+      function ok(d) { return d.keys().hasOnly(['tableId', 'order', 'cells']) && d.order is number && d.cells is map && d.cells.size() <= 40; }
+      allow read: if inTeam();
+      allow create: if maker() && ok(request.resource.data) && existsAfter(at('tables', request.resource.data.tableId));
+      allow update: if maker() && ok(request.resource.data) && !changed().hasAny(['tableId']);
+      allow delete: if maker();
+    }
+
+    // Reservado para os avisos: cada um so mexe nos proprios aparelhos.
+    match /devices/{id} {
+      allow read, delete: if inTeam() && request.auth.uid == id;
+      allow create, update: if inTeam() && request.auth.uid == id && request.resource.data.keys().hasOnly(['tokens', 'at']) && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 6;
     }
   }
 }

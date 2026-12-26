@@ -46,6 +46,8 @@ export interface Demand {
   refs?: string[];
   /** Dias antes do evento, quando veio de um padrão. Acompanha mudanças de data. */
   offset?: number;
+  /** Veio do pacote de comunicação: não faz parte da contagem. */
+  kit?: boolean;
   /** Último pedido de ajuste de quem aprova. */
   adjust?: string;
 }
@@ -56,10 +58,21 @@ export interface Pattern {
   items: { offset: number; title: string }[];
 }
 
+/** Observação numa demanda: a conversa fica junto do trabalho. */
+export interface Note { id: string; demandId: string; by: string; text: string; at: number }
+
+export type Cell = string | number | boolean;
+export interface Column { id: string; name: string; type: 'texto' | 'numero' | 'data' | 'pessoa' | 'opcao' | 'feito' | 'link'; options?: string[] }
+export interface Table { id: string; name: string; columns: Column[]; by: string }
+export interface Row { id: string; tableId: string; order: number; cells: Record<string, Cell> }
+
 export interface AppData {
   people: Person[];
   /** Quem foi convidado e ainda não entrou. */
   invites: Person[];
   events: EventItem[];
   demands: Demand[];
+  notes: Note[];
+  tables: Table[];
+  rows: Row[];
 }

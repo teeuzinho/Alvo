@@ -34,7 +34,7 @@ export const custom = (p: Plan): Pattern => ({ id: 'minha', name: 'Personalizada
 export function applyCountdown(demands: Demand[], event: EventItem, plan: Plan, today: string, me: string, newId: () => string): Demand[] {
   const want = new Map(custom(plan).items.map(i => [i.offset, i.title])), have = new Set<number>();
   const kept = demands.flatMap(d => {
-    if (d.eventId !== event.id || d.offset === undefined) return [d];
+    if (d.eventId !== event.id || d.offset === undefined || d.kit) return [d];
     if (d.status !== 'fazer') { have.add(d.offset); return [d]; }
     const title = want.get(d.offset);
     if (!title || have.has(d.offset)) return [];

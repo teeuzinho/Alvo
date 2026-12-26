@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { CLOUD } from './mode';
 
 export type Account =
   | { kind: 'carregando' }
@@ -21,4 +22,8 @@ let account: Account = { kind: 'carregando' };
 const listeners = new Set<() => void>();
 export const setAccount = (a: Account) => { account = a; listeners.forEach(l => l()); };
 export const useAccount = () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => account);
+/** As telas que dependem das regras novas do banco só aparecem quando elas já foram publicadas. */
+let extras: boolean | null = CLOUD ? null : true;
+export const setExtras = (on: boolean) => { if (extras === on) return; extras = on; listeners.forEach(l => l()); };
+export const useExtras = () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l); }; }, () => extras);
 export const door: { current: Door | null } = { current: null };

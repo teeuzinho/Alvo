@@ -15,6 +15,8 @@ import { Rise } from '../ui/rise';
 import { CountUp, StatusBar } from '../ui/motion';
 import { DemandGroups } from './agenda';
 import { CountdownPicker, CountdownSheet, readMine, saveMine } from './countdown';
+import { useExtras } from '../data/account';
+import { KitSheet } from './kit';
 import { ApprovalCard, DemandRow } from './demands';
 
 function Palette({ event }: { event: EventItem }) {
@@ -55,7 +57,7 @@ function Overview({ event, onAll, onTeam }: { event: EventItem; onAll: () => voi
 }
 
 export function EventPage({ event, onBack, onEdit }: { event: EventItem; onBack: () => void; onEdit: () => void }) {
-  const { me, newDemand } = useSession(), { demands } = useData(), [tab, setTab] = useState<'resumo' | 'demandas' | 'arquivos'>('resumo'), [team, setTeam] = useState(false), [count, setCount] = useState(false);
+  const { me, newDemand } = useSession(), { demands } = useData(), [tab, setTab] = useState<'resumo' | 'demandas' | 'arquivos'>('resumo'), [team, setTeam] = useState(false), [count, setCount] = useState(false), [kit, setKit] = useState(false), extras = useExtras();
   const list = demands.filter(d => d.eventId === event.id);
   return (
     <main className="page">
@@ -64,10 +66,11 @@ export function EventPage({ event, onBack, onEdit }: { event: EventItem; onBack:
       <Segmented label="Partes do evento" value={tab} onChange={setTab} options={[{ id: 'resumo', text: 'Resumo' }, { id: 'demandas', text: 'Demandas' }, { id: 'arquivos', text: 'Arquivos' }]} />
       <div className="tabin" key={tab}>
         {tab === 'resumo' && <Overview event={event} onAll={() => setTab('demandas')} onTeam={() => setTeam(true)} />}
-        {tab === 'demandas' && <>{(me.admin || roleIn(me, event) === 'produz') && <button type="button" className="btn" onClick={() => setCount(true)}>Personalizar a contagem</button>}{list.length ? <DemandGroups list={list} showEvent={false} /> : <p className="none">Nenhuma demanda neste evento ainda.</p>}{can.createDemand(me, event) && <button type="button" className="btn solid" style={{ marginTop: 22 }} onClick={() => newDemand(event.id)}><Icon name="plus" />Nova demanda</button>}</>}
+        {tab === 'demandas' && <>{(me.admin || roleIn(me, event) === 'produz') && <button type="button" className="btn" onClick={() => setCount(true)}>Personalizar a contagem</button>}{extras && can.createDemand(me, event) && <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => setKit(true)}>Pacote de comunicação</button>}{list.length ? <DemandGroups list={list} showEvent={false} /> : <p className="none">Nenhuma demanda neste evento ainda.</p>}{can.createDemand(me, event) && <button type="button" className="btn solid" style={{ marginTop: 22 }} onClick={() => newDemand(event.id)}><Icon name="plus" />Nova demanda</button>}</>}
         {tab === 'arquivos' && <>{driveOn && <EventFilesPanel event={event.id} canSend={can.createDemand(me, event)} />}{driveOn && <div style={{ height: 18 }} />}<Palette event={event} />{!driveOn && <div className="glass soon drive"><EventFolder event={event} mode="op" /><h2>Pasta do Drive</h2><p>Logo, fontes, fotos e modelos deste evento vão aparecer aqui. No site da equipe, os arquivos ficam no Google Drive.</p></div>}</>}
       </div>
       {count && <CountdownSheet event={event} onClose={() => setCount(false)} />}
+      {kit && <KitSheet event={event} onClose={() => setKit(false)} />}
       {team && <TeamSheet event={event} onClose={() => setTeam(false)} />}
     </main>
   );

@@ -41,5 +41,10 @@ export function sample(now = new Date()): AppData {
     { id: id(), eventId: 'virada', title: 'Carrossel do que levar', kind: 'carrossel', date: addDays(today, 3), time: '12:00', status: 'fazer', ownerId: 'otavio', askedBy: 'livia', note: 'Cinco telas: roupa branca, família, água, Bíblia e convidado.', link: '', refs: ['https://www.instagram.com/reel/exemplo/', 'https://www.youtube.com/watch?v=exemplo'] },
     { id: id(), eventId: 'congresso', title: 'Fotos do último congresso', kind: 'foto', date: addDays(today, 6), time: '18:00', status: 'fazendo', ownerId: 'otavio', askedBy: 'caio', note: '', link: '' },
   );
-  return { people, invites: [], events, demands };
+  const pick = demands.find(d => d.eventId === 'congresso' && d.status === 'aprovacao')!;
+  const notes = [{ id: 'ob1', demandId: pick.id, by: 'livia', text: 'O horário mudou para 19h, já está certo na segunda tela.', at: now.getTime() - 54e5 }, { id: 'ob2', demandId: pick.id, by: 'caio', text: 'Troquei a foto da capa. Vê se ficou melhor.', at: now.getTime() - 18e5 }];
+  const tables = [{ id: 'escala', name: 'Escala da Virada', by: 'caio', columns: [{ id: 'a', name: 'Função', type: 'texto' as const }, { id: 'b', name: 'Quem', type: 'pessoa' as const }, { id: 'c', name: 'Dia', type: 'data' as const }, { id: 'd', name: 'Situação', type: 'opcao' as const, options: ['Convidado', 'Confirmado', 'Não pode'] }] }, { id: 'gastos', name: 'Gastos do Congresso', by: 'caio', columns: [{ id: 'a', name: 'O quê', type: 'texto' as const }, { id: 'b', name: 'Valor', type: 'numero' as const }, { id: 'c', name: 'Pago', type: 'feito' as const }] }];
+  const day = addDays(today, 7), row = (tableId: string, order: number, cells: AppData['rows'][number]['cells']) => ({ id: `${tableId}${order}`, tableId, order, cells });
+  const rows = [row('escala', 1, { a: 'Mídia', b: 'caio', c: day, d: 'Confirmado' }), row('escala', 2, { a: 'Telão', b: 'otavio', c: day, d: 'Convidado' }), row('escala', 3, { a: 'Fotos', b: 'livia', c: day, d: 'Confirmado' }), row('escala', 4, { a: 'Som', b: '', c: day, d: 'Convidado' }), row('gastos', 1, { a: 'Banner de 2 metros', b: 180, c: true }), row('gastos', 2, { a: 'Pulseiras', b: 245.5, c: false }), row('gastos', 3, { a: 'Impressão dos crachás', b: 90, c: false })];
+  return { people, invites: [], events, demands, notes, tables, rows };
 }

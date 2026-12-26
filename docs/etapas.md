@@ -3,7 +3,8 @@
 1. **Telas** (feita): cartaz, agenda, demandas, aprovação por evento, painel, abertura e convite por link.
 2. **Login e dados** (feita): conta Google, convites de uso único e dados compartilhados.
 3. **Arquivos do Drive** (código pronto; falta publicar a ponte e colar o endereço): uma pasta por evento, envio pelo app e referências em vídeo ou foto.
-4. **Avisos no celular**: só para quem produz e quem pede demandas.
+4. **Estúdio** (feita; precisa das regras novas no Firebase): prévia do post, aprovação arrastando, observações, pacote de comunicação e planilhas com exportação.
+5. **Avisos no celular**: só para quem produz e quem pede demandas.
 
 ## Convite
 - Quem administra escolhe nome e função; o servidor guarda isso em um código aleatório de uso único, com validade.
@@ -12,3 +13,9 @@
 
 ## Referências
 No banco, a arte e as referências ficam no campo `link`, separadas por espaço (`src/domain/refs.ts`), para não mudar as regras. Quando as regras forem trocadas por outro motivo, vale separar em um campo próprio.
+
+## Estúdio
+- As imagens da prévia ficam na coleção `arts`, uma por documento, reduzidas no aparelho. Vídeo guarda só um quadro.
+- Sem as regras novas publicadas, o app segue funcionando e esconde o que depende delas (`useExtras`).
+- A decisão de aprovar só é gravada depois de 5 segundos, para dar tempo de desfazer.
+- O `.xlsx` é montado em `src/domain/xlsx.ts`, sem biblioteca: são poucos recursos do formato e o arquivo nasce no aparelho.

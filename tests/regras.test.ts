@@ -1,6 +1,6 @@
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
-import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, setDoc, Timestamp, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
+import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, setDoc, serverTimestamp, Timestamp, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // Roda no simulador oficial: npm run test:nuvem
@@ -64,6 +64,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('regras do banco', () => {
     await no(updateDoc(d(dona), { status: 'pronto' })); await no(updateDoc(d(produtor), { status: 'postado' })); await no(updateDoc(d(lider), { status: 'pronto' }));
     await updateDoc(d(dona), { status: 'aprovacao' }); await no(updateDoc(d(lider), { title: 'X', status: 'pronto' })); await updateDoc(d(lider), { status: 'fazendo', adjust: 'Trocar a data' });
     await updateDoc(d(produtor), { status: 'aprovacao' }); await updateDoc(d(lider), { status: 'pronto' }); await updateDoc(d(dona), { status: 'postado' }); expect((await getDoc(d(bia))).data()!.status).toBe('postado');
+  });
+  it('prévia, observações e planilhas respeitam a função de cada um', async () => {
+    const art = (w: Who, demandId: string, image = 'data:image/jpeg;base64,AA') => ({ demandId, n: 0, image, video: false, by: w.uid }), note = (w: Who, by = w.uid) => ({ demandId: 'a1', by, text: 'Oi', at: serverTimestamp() });
+    for (const c of ['arts', 'notes', 'tables', 'rows']) { await no(getDocs(collection(estranho.db, c))); await getDocs(collection(lider.db, c)); }
+    await setDoc(doc(produtor.db, 'arts', 'x1'), art(produtor, 'a1')); await setDoc(doc(bia.db, 'arts', 'x2'), art(bia, 'b1')); await no(setDoc(doc(bia.db, 'arts', 'x3'), art(bia, 'a1'))); await no(setDoc(doc(lider.db, 'arts', 'x4'), art(lider, 'a1'))); await no(setDoc(doc(produtor.db, 'arts', 'x5'), art(produtor, 'a1', 'https://fora.exemplo/a.jpg'))); await no(deleteDoc(doc(lider.db, 'arts', 'x1'))); await deleteDoc(doc(dona.db, 'arts', 'x1'));
+    await setDoc(doc(lider.db, 'notes', 'n1'), note(lider)); await no(setDoc(doc(bia.db, 'notes', 'n2'), note(bia, lider.uid))); await no(updateDoc(doc(lider.db, 'notes', 'n1'), { text: 'X' })); await no(deleteDoc(doc(bia.db, 'notes', 'n1'))); await no(setDoc(doc(estranho.db, 'notes', 'n3'), note(estranho)));
+    const table = (w: Who) => ({ name: 'Escala', columns: [{ id: 'a', name: 'Quem', type: 'texto' }], by: w.uid }), b = writeBatch(bia.db); b.set(doc(bia.db, 'tables', 't1'), table(bia)); for (let i = 0; i < 12; i++) b.set(doc(bia.db, 'rows', `r${i}`), { tableId: 't1', order: i, cells: { a: 'x' } }); await b.commit();
+    await updateDoc(doc(produtor.db, 'rows', 'r1'), { 'cells.a': 'y' }); await no(updateDoc(doc(lider.db, 'rows', 'r1'), { 'cells.a': 'z' })); await no(setDoc(doc(bia.db, 'rows', 'solta'), { tableId: 'nada', order: 1, cells: {} })); await no(setDoc(doc(lider.db, 'tables', 't2'), table(lider))); await no(deleteDoc(doc(produtor.db, 'tables', 't1')));
+    const d = writeBatch(bia.db); d.delete(doc(bia.db, 'tables', 't1')); for (let i = 0; i < 12; i++) d.delete(doc(bia.db, 'rows', `r${i}`)); await d.commit();
+    await setDoc(doc(bia.db, 'devices', bia.uid), { tokens: ['t'], at: serverTimestamp() }); await no(getDoc(doc(dona.db, 'devices', bia.uid)));
   });
   it('quem sai da equipe perde o acesso na hora', async () => { await deleteDoc(doc(dona.db, 'members', bia.uid)); await no(getDocs(collection(bia.db, 'events'))); });
 });

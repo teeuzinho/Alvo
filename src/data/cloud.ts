@@ -1,10 +1,11 @@
 import { initializeApp } from 'firebase/app';
 import { browserLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { collection, connectFirestoreEmulator, deleteField, doc, getDocFromServer, initializeFirestore, memoryLocalCache, onSnapshot, persistentLocalCache, persistentMultipleTabManager, query, Timestamp, where, writeBatch, clearIndexedDbPersistence, terminate, type Unsubscribe } from 'firebase/firestore';
+import { collection, connectFirestoreEmulator, deleteField, doc, getDocFromServer, getDocsFromServer, limit, orderBy, serverTimestamp, initializeFirestore, memoryLocalCache, onSnapshot, persistentLocalCache, persistentMultipleTabManager, query, Timestamp, where, writeBatch, clearIndexedDbPersistence, terminate, type Unsubscribe } from 'firebase/firestore';
 import { notifies } from '../domain/invite';
 import { unpackLinks } from '../domain/refs';
-import type { AppData, Demand, EventItem, Person, Role } from '../domain/types';
-import { door, setAccount } from './account';
+import type { AppData, Demand, EventItem, Note, Person, Role, Row, Table } from '../domain/types';
+import { door, setAccount, setExtras } from './account';
+import { media, type Art } from './media';
 import { diff } from './diff';
 import { firebaseConfig } from './firebase';
 import { EMULATOR } from './mode';
@@ -33,6 +34,7 @@ export function startCloud(onFail: (text: string) => void) {
         const ref = doc(db, ...op.at);
         if (op.do === 'delete') batch.delete(ref);
         else if (op.do === 'update') batch.update(ref, Object.fromEntries(Object.entries(op.data).map(([k, v]) => [k, v === undefined ? deleteField() : v])));
+        else if (op.at[0] === 'notes') batch.set(ref, { ...op.data, at: serverTimestamp() });
         else batch.set(ref, op.at[0] === 'invites' ? { ...op.data, by: inside, usedBy: null, expires: Timestamp.fromMillis(Date.now() + DAYS * 864e5) } : Object.fromEntries(Object.entries(op.data).filter(([, v]) => v !== undefined)));
       }
       // Sem internet a gravação espera e segue sozinha depois; recusada, o banco devolve a tela ao que era.
@@ -56,7 +58,21 @@ export function startCloud(onFail: (text: string) => void) {
     listen('events', docs => { events = docs.map(d => ({ ...(d.data as Bare), id: d.id })); return merge(); });
     listen('covers', docs => { covers = new Map(docs.map(d => [d.id, d.data as { cover: string; soft: string }])); return merge(); });
     listen('demands', docs => ({ demands: docs.map(d => ({ ...(d.data as Demand), ...unpackLinks((d.data as Demand).link), id: d.id })) }));
+    const extra = <T,>(q: Parameters<typeof query>[0], take: (docs: T[]) => Partial<AppData>) => stops.push(onSnapshot(q, s => { setExtras(true); receive(take(s.docs.map(d => ({ ...(d.data({ serverTimestamps: 'estimate' }) as object), id: d.id })) as T[])); }, e => { if (inside === uid && e.code === 'permission-denied') setExtras(false); }));
+    extra<Omit<Note, 'at'> & { at: Timestamp }>(query(collection(db, 'notes'), orderBy('at', 'desc'), limit(300)), docs => ({ notes: docs.map(n => ({ ...n, at: n.at.toMillis() })) }));
+    extra<Table>(collection(db, 'tables'), tables => ({ tables: tables.sort((a, b) => a.name.localeCompare(b.name)) }));
+    extra<Row>(collection(db, 'rows'), rows => ({ rows }));
   }
+  const arts = (id: string) => query(collection(db, 'arts'), where('demandId', '==', id));
+  media.current = {
+    watch: (d, cb) => onSnapshot(arts(d.id), s => cb(s.docs.map(x => ({ ...(x.data() as Omit<Art, 'id'>), id: x.id })).sort((a, b) => a.n - b.n)), () => cb([])),
+    async save(d, list) {
+      // Uma gravação por imagem: cada pedido ao banco tem limite de 10 MB.
+      const old = (await getDocsFromServer(arts(d.id))).docs.map(x => x.id), stamp = Date.now().toString(36);
+      for (const [n, a] of list.entries()) { const b = writeBatch(db); b.set(doc(db, 'arts', `${d.id}_${stamp}${n}`), { demandId: d.id, n, image: a.image, video: !!a.video, by: inside }); await b.commit(); }
+      if (old.length) { const b = writeBatch(db); old.forEach(id => b.delete(doc(db, 'arts', id))); await b.commit(); }
+    },
+  };
   function watchInvites(on: boolean) {
     if (on === admin) return; admin = on; stopInvites?.(); stopInvites = null;
     if (on) stopInvites = onSnapshot(query(collection(db, 'invites'), where('usedBy', '==', null)), s => receive({ invites: s.docs.map(d => { const v = d.data() as { name: string; role: Role; expires: Timestamp }; return { id: d.id, name: v.name, role: v.role, admin: false, notify: notifies(v.role), ...(v.expires.toMillis() < Date.now() ? { expired: true } : {}) }; }) }), () => {});

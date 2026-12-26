@@ -23,6 +23,23 @@ export async function readCover(file: File): Promise<{ cover: string; soft: stri
     return { cover, soft: soft.toDataURL('image/jpeg', .8) };
   } finally { URL.revokeObjectURL(url); }
 }
+/** Quadro de um vídeo, para a prévia. O arquivo inteiro nunca sai do aparelho por aqui. */
+async function frame(url: string): Promise<{ src: HTMLVideoElement; w: number; h: number }> {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+  const wait = (name: string) => new Promise<void>((ok, no) => { const t = setTimeout(() => no(Error('Vídeo demorou')), 12000); v.addEventListener(name, () => { clearTimeout(t); ok(); }, { once: true }); v.addEventListener('error', () => { clearTimeout(t); no(Error('Vídeo inválido')); }, { once: true }); });
+  const ready = wait('loadeddata'); v.load(); await ready;
+  const seek = wait('seeked'); v.currentTime = Math.min(1, (v.duration || 1) / 3); await seek;
+  return { src: v, w: v.videoWidth, h: v.videoHeight };
+}
+export async function readArt(file: File): Promise<{ image: string; video?: boolean }> {
+  const url = URL.createObjectURL(file), video = file.type.startsWith('video/');
+  try {
+    const { src, w, h } = video ? await frame(url) : await load(url).then(i => ({ src: i, w: i.naturalWidth, h: i.naturalHeight })), k = Math.min(1, 1080 / w, 1920 / h), c = paint(src, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+    let image = ''; for (const q of [.86, .74, .6, .45, .3]) { image = c.toDataURL('image/jpeg', q); if (image.length < 850_000) break; }
+    if (image.length >= 1_000_000) throw Error('Imagem pesada demais');
+    return { image, ...(video ? { video } : {}) };
+  } finally { URL.revokeObjectURL(url); }
+}
 /** Cinco cores que representam a capa, bem diferentes entre si. */
 export async function palette(url: string): Promise<string[]> {
   const c = paint(await load(url), 48, 64), px = c.getContext('2d')!.getImageData(0, 0, 48, 64).data, bins = new Map<number, [number, number, number, number]>();

@@ -27,7 +27,7 @@ export function CountdownPicker({ plan, onChange, date, locked = [] }: { plan: P
 }
 
 export function CountdownSheet({ event, onClose }: { event: EventItem; onClose: () => void }) {
-  const { me, today } = useSession(), { demands } = useData(), mine = demands.filter(d => d.eventId === event.id && d.offset !== undefined), locked = mine.filter(d => d.status !== 'fazer').map(d => d.offset!);
+  const { me, today } = useSession(), { demands } = useData(), mine = demands.filter(d => d.eventId === event.id && d.offset !== undefined && !d.kit), locked = mine.filter(d => d.status !== 'fazer').map(d => d.offset!);
   const [plan, setPlan] = useState<Plan>(() => ({ days: mine.map(d => d.offset!), titles: Object.fromEntries(mine.filter(d => d.title !== countdownTitle(d.offset!)).map(d => [d.offset!, d.title])), time: mine[0]?.time ?? '19:00' }));
   return (
     <Sheet title="Contagem" onClose={onClose}>

@@ -23,6 +23,13 @@ function compare<T extends { id: string }>(col: string, was: T[], now: T[], pack
   for (const id of old.keys()) ops.push({ do: 'delete', at: [col, id] });
   return ops;
 }
+/** Na planilha, cada célula é gravada sozinha: duas pessoas podem mexer na mesma linha. */
+function cellByCell(op: Op, was: AppData): Op {
+  if (op.do !== 'update' || !op.data.cells) return op;
+  const { cells, ...rest } = op.data, old = was.rows.find(r => r.id === op.at[1])?.cells ?? {};
+  for (const [k, v] of Object.entries(cells as Record<string, unknown>)) if (old[k] !== v) rest[`cells.${k}`] = v;
+  return { ...op, data: rest };
+}
 const art = (e: EventItem) => ({ cover: e.cover, soft: e.soft });
 /** Traduz a mudança feita na tela para gravações no banco. A capa fica à parte: é pesada e quase nunca muda. */
 export function diff(was: AppData, now: AppData): Op[] {
@@ -32,5 +39,8 @@ export function diff(was: AppData, now: AppData): Op[] {
     ...compare('events', was.events, now.events, ({ id: _, cover: _c, soft: _s, ...e }) => e),
     ...compare('covers', was.events, now.events, art),
     ...compare('demands', was.demands, now.demands, ({ id: _, refs, ...d }) => ({ ...d, link: packLinks(d.link, refs) })),
+    ...compare('notes', was.notes, now.notes, ({ id: _, at: _at, ...n }) => n),
+    ...compare('tables', was.tables, now.tables, ({ id: _, ...t }) => t),
+    ...compare('rows', was.rows, now.rows, ({ id: _, ...r }) => r).map(op => cellByCell(op, was)),
   ];
 }

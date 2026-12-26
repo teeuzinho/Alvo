@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react';
-import type { AppData, Demand, EventItem, Person } from '../domain/types';
+import type { AppData, Cell, Demand, EventItem, Note, Person, Row, Table } from '../domain/types';
 import { CLOUD } from './mode';
 import { sample } from './sample';
 
 /** Quem guarda as mudanças: o aparelho no exemplo, o Firebase no site publicado. As telas não sabem a diferença. */
 export interface Backend { save(was: AppData, now: AppData): boolean }
 
-const KEY = 'daybreak-3', EMPTY: AppData = { people: [], invites: [], events: [], demands: [] };
+const KEY = 'daybreak-4', EMPTY: AppData = { people: [], invites: [], events: [], demands: [], notes: [], tables: [], rows: [] };
 function load(): AppData {
   if (CLOUD) return EMPTY;
   try { const saved = localStorage.getItem(KEY); if (saved) return JSON.parse(saved) as AppData; } catch { /* sem armazenamento: segue com o exemplo */ }
@@ -38,8 +38,16 @@ export const actions = {
   saveDemand: (d: Demand) => commit({ ...data, demands: upsert(data.demands, d) }),
   /** Muda a versão mais nova da demanda: serve para o que termina depois, como um envio. */
   editDemand: (id: string, change: (d: Demand) => Demand) => commit({ ...data, demands: data.demands.map(d => (d.id === id ? change(d) : d)) }),
-  removeDemand: (id: string) => commit({ ...data, demands: data.demands.filter(d => d.id !== id) }),
+  removeDemand: (id: string) => commit({ ...data, demands: data.demands.filter(d => d.id !== id), notes: data.notes.filter(n => n.demandId !== id) }),
   saveEvent: (e: EventItem, change: (d: Demand[]) => Demand[] = d => d) => commit({ ...data, events: upsert(data.events, e), demands: change(data.demands) }),
-  removeEvent: (id: string) => commit({ ...data, events: data.events.filter(e => e.id !== id), demands: data.demands.filter(d => d.eventId !== id) }),
+  removeEvent: (id: string) => commit({ ...data, events: data.events.filter(e => e.id !== id), demands: data.demands.filter(d => d.eventId !== id), notes: data.notes.filter(n => data.demands.some(d => d.id === n.demandId && d.eventId !== id)) }),
+  addNote: (n: Note) => commit({ ...data, notes: [...data.notes, n] }),
+  removeNote: (id: string) => commit({ ...data, notes: data.notes.filter(n => n.id !== id) }),
+  addDemands: (list: Demand[]) => commit({ ...data, demands: [...data.demands, ...list] }),
+  saveTable: (t: Table, rows: Row[] = []) => commit({ ...data, tables: upsert(data.tables, t), rows: [...data.rows, ...rows] }),
+  removeTable: (id: string) => commit({ ...data, tables: data.tables.filter(t => t.id !== id), rows: data.rows.filter(r => r.tableId !== id) }),
+  saveRow: (r: Row) => commit({ ...data, rows: upsert(data.rows, r) }),
+  setCell: (id: string, column: string, value: Cell) => commit({ ...data, rows: data.rows.map(r => (r.id === id ? { ...r, cells: { ...r.cells, [column]: value } } : r)) }),
+  removeRow: (id: string) => commit({ ...data, rows: data.rows.filter(r => r.id !== id) }),
   reset: () => commit(sample()),
 };

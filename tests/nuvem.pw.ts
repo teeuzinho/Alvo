@@ -36,6 +36,11 @@ test('do primeiro acesso à saída da equipe', async ({ browser }) => {
   await tab(ana, 'Início'); const row = ana.locator('.row', { hasText: 'Convite dos visitantes' }); await expect(row).toBeVisible(); await row.locator('.step').click();
   await expect(bia.locator('.row', { hasText: 'Convite dos visitantes' })).toContainText('Fazendo'); await shot(bia, '08-ao-vivo');
 
+  // Prévia, conversa e planilha passam pelo banco de verdade.
+  await row.locator('.main').click(); await ana.locator('dialog label', { hasText: 'Colocar a arte' }).locator('input').setInputFiles(['src/assets/congresso.jpg', 'src/assets/acampamento.jpg']); await expect(ana.locator('.strip img')).toHaveCount(2, { timeout: 15000 });
+  await bia.locator('.row', { hasText: 'Convite dos visitantes' }).locator('.main').click(); await expect(bia.locator('.strip img')).toHaveCount(2); await bia.getByLabel('Escrever observação').fill('Gostei!'); await bia.getByRole('button', { name: 'Enviar observação' }).click(); await expect(ana.locator('.say1')).toContainText('Gostei!'); await shot(ana, '08b-conversa'); for (const p of [ana, bia]) await p.getByRole('button', { name: 'Fechar' }).click();
+  await tab(ana, 'Planilhas'); await ana.getByRole('button', { name: 'Nova planilha' }).click(); await ana.getByRole('button', { name: 'Criar planilha' }).click(); await expect(ana.locator('tbody tr')).toHaveCount(5); await tab(bia, 'Planilhas'); await bia.getByRole('button', { name: /Escala da equipe/ }).click(); await bia.getByLabel('Situação, Som').selectOption('Confirmado'); await expect(ana.getByLabel('Situação, Som')).toHaveValue('Confirmado'); await ana.getByLabel('Quem, Som').selectOption({ label: 'Bia' }); await expect(bia.getByLabel('Quem, Som')).not.toHaveValue(''); await tab(ana, 'Início'); await tab(bia, 'Início');
+
   // Arquivos: a ponte de mentira recebe pelo caminho reserva, porque o envio direto é barrado aqui de propósito.
   const store: { id: string; name: string; mime: string; size: number; at: string; by: string; mine: boolean }[] = []; let got = 0, open = { name: '', mime: '', size: 0 };
   for (const p of [ana, bia]) {

@@ -9,6 +9,9 @@ import { cleanLink, fits } from '../domain/refs';
 import { Danger, Sheet, toast } from '../ui/kit';
 import { SendButton } from '../ui/files';
 import { Refs } from '../ui/refs';
+import { useExtras } from '../data/account';
+import { media, useArts } from '../data/media';
+import { ArtsPanel, Talk } from './review';
 
 export function useStatus(d: Demand) {
   const { me } = useSession(), { events, people } = useData(), event = events.find(e => e.id === d.eventId);
@@ -41,10 +44,10 @@ export function DemandRow({ d, i = 0, showEvent = true }: { d: Demand; i?: numbe
 }
 
 export function ApprovalCard({ d }: { d: Demand }) {
-  const { today } = useSession(), { event, set } = useStatus(d), [asking, setAsking] = useState(false), [text, setText] = useState('');
+  const { today, review } = useSession(), { event, set } = useStatus(d), arts = useArts(d), [asking, setAsking] = useState(false), [text, setText] = useState('');
   if (!event) return null;
   return (
-    <div className="glass ask"><h3>{d.title}</h3><p>{event.name}, programado para {relativeDay(d.date, today)} às {hour(d.time)}. {d.link.startsWith('https://') ? <a href={d.link} target="_blank" rel="noopener noreferrer">Ver a arte</a> : 'Sem link da arte ainda.'}</p>
+    <div className="glass ask">{!asking && <button type="button" className="see" onClick={() => review(d)}><img src={arts?.[0]?.image ?? event.cover} alt="" />{arts && arts.length > 1 && <em>{arts.length} telas</em>}<span>{arts?.length ? 'Ver como vai ficar' : 'Abrir em tela cheia'}</span></button>}<h3>{d.title}</h3><p>{event.name}, programado para {relativeDay(d.date, today)} às {hour(d.time)}. {d.link.startsWith('https://') ? <a href={d.link} target="_blank" rel="noopener noreferrer">Ver a arte</a> : arts?.length ? '' : 'Sem link da arte ainda.'}</p>
       {asking
         ? <form onSubmit={e => { e.preventDefault(); if (text.trim()) { set('fazendo', text.trim()); toast('Ajuste enviado'); } }}><label className="f">O que precisa mudar?<textarea autoFocus value={text} maxLength={300} onChange={e => setText(e.target.value)} /></label><div className="two"><button type="button" className="btn" onClick={() => setAsking(false)}>Voltar</button><button className="btn solid" disabled={!text.trim()}>Enviar</button></div></form>
         : <div className="two"><button type="button" className="btn" onClick={() => setAsking(true)}>Pedir ajuste</button><button type="button" className="btn solid" onClick={() => { set('pronto'); toast('Aprovado'); }}>Aprovar</button></div>}
@@ -57,7 +60,7 @@ export function DemandSheet({ id, onClose }: { id: string; onClose: () => void }
   return d ? <DemandDetail d={d} onClose={onClose} /> : null;
 }
 function DemandDetail({ d, onClose }: { d: Demand; onClose: () => void }) {
-  const { me, today } = useSession(), { people } = useData(), { event, steps, may, set } = useStatus(d), [edit, setEdit] = useState(false);
+  const { me, today } = useSession(), { people } = useData(), { event, steps, may, set } = useStatus(d), [edit, setEdit] = useState(false), extras = useExtras();
   if (!event) return null;
   const work = can.work(me, event, d), name = (id: string) => people.find(p => p.id === id)?.name ?? 'Saiu da equipe';
   if (edit) return <DemandForm demand={d} onClose={onClose} />;
@@ -70,9 +73,11 @@ function DemandDetail({ d, onClose }: { d: Demand; onClose: () => void }) {
       <div className="glass" style={{ padding: '4px 18px', marginBottom: 14 }}>
         {([['Evento', event.name], ['Vai ao ar', `${relativeDay(d.date, today)} às ${hour(d.time)}`], ['Arte pronta até', relativeDay(dueDate(d, event), today)], ['Tipo', KIND_LABEL[d.kind]], ['Quem faz', name(d.ownerId)], ['Quem pediu', name(d.askedBy)]] as const).map(([k, v], i) => <div className="who" key={k} style={i ? undefined : { borderTop: 0 }}><small>{k}</small><div style={{ textAlign: 'right' }}>{v}</div></div>)}
       </div>
+      {extras && <ArtsPanel d={d} edit={work} />}
       {d.note && <p style={{ marginBottom: 14, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{d.note}</p>}
       {(d.refs?.length || work || d.askedBy === me.id) ? <><p className="lb">Referências</p><Refs refs={d.refs ?? []} art={d.link} onChange={work || d.askedBy === me.id ? refs => { const { refs: _r, ...rest } = d; if (!actions.saveDemand({ ...rest, ...(refs.length ? { refs } : {}) })) toast('Não coube na memória do aparelho'); } : undefined} /></> : null}
       {driveOn && can.createDemand(me, event) && (work || d.askedBy === me.id) && <div className="stack" style={{ marginBottom: 14 }}><SendButton event={event.id} text="Enviar foto ou vídeo de referência" many onSent={f => { const l = fileLink(f); actions.editDemand(d.id, x => (fits(x.link, [...(x.refs ?? []), l]) ? { ...x, refs: [...(x.refs ?? []), l] } : x)); }} />{work && <SendButton event={event.id} text={d.link ? 'Trocar a arte pronta' : 'Enviar a arte pronta'} solid={!d.link} onSent={f => { actions.editDemand(d.id, x => ({ ...x, link: fileLink(f) })); }} />}</div>}
+      {extras && <Talk d={d} />}
       <div className="stack">{d.link.startsWith('https://') && <a className="btn solid" style={{ textDecoration: 'none' }} href={d.link} target="_blank" rel="noopener noreferrer">Abrir a arte</a>}{(work || d.askedBy === me.id) && <button type="button" className="btn" onClick={() => setEdit(true)}>Editar</button>}</div>
     </Sheet>
   );
@@ -106,7 +111,7 @@ export function DemandForm({ demand, eventId, date: day, onClose }: { demand?: D
         <p className="lb">Referências</p><Refs refs={refs} art={demand?.link} onChange={setRefs} />
         <label className="f">Mensagem<textarea name="note" maxLength={600} defaultValue={demand?.note} placeholder="Explique a ideia, o texto ou o que não pode faltar" /></label>
         <label className="f">Link da arte pronta<input name="link" inputMode="url" defaultValue={demand?.link} placeholder="Quando estiver pronta" autoComplete="off" /></label>
-        <div className="stack"><button className="btn solid">{demand ? 'Salvar' : 'Criar demanda'}</button>{demand && <Danger onConfirm={() => { actions.removeDemand(demand.id); onClose(); toast('Demanda apagada'); }}>Apagar demanda</Danger>}</div>
+        <div className="stack"><button className="btn solid">{demand ? 'Salvar' : 'Criar demanda'}</button>{demand && <Danger onConfirm={() => { void media.current.save(demand, []).catch(() => {}).then(() => actions.removeDemand(demand.id)); onClose(); toast('Demanda apagada'); }}>Apagar demanda</Danger>}</div>
       </form>
     </Sheet>
   );
