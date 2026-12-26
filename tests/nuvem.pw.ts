@@ -6,7 +6,7 @@ const errors: string[] = [];
 async function phone(browser: Browser, who: string, hash = ''): Promise<Page> {
   const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
   page.on('pageerror', e => errors.push(`${who}: ${e.message}`));
-  await page.addInitScript(() => sessionStorage.setItem('daybreak-intro', '1')); await page.goto(`/?emulador=${who}${hash}`); return page;
+  await page.goto(`/?emulador=${who}${hash}`); return page;
 }
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/telas/nuvem/${name}.png` });
 const healthy = async (page: Page) => { await page.waitForTimeout(600); expect((await new AxeBuilder({ page }).disableRules(['color-contrast']).analyze()).violations.map(v => v.id)).toEqual([]); };

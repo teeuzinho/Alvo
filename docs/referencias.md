@@ -20,7 +20,7 @@ A mesma família do Samuka Drive: fundo quente quase preto com luz de brasa, vid
 - Saudação pelo nome, com letras que sobem uma por uma e a cor indo do branco ao laranja. A luz muda com a hora do dia.
 - Branco é a ação principal. Laranja marca destaque e link. Linhas finas separam as seções.
 - Letra do sistema (SF no iPhone); Inter Tight só onde ela não existe.
-- Abertura: a pasta sobe, abre, as capas saltam em leque, o nome sobe e um clarão leva ao app.
+- Sem abertura: o app abre direto (pedido em 25/12/2026).
 - Recusados: amanhecer visto do espaço, contagem de filme antigo, créditos com serifa, trailer e preto com verde-limão.
 
 ## Limites para manter

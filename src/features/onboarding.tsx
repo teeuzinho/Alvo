@@ -4,8 +4,12 @@ import { BRAND } from '../domain/brand';
 import type { Person } from '../domain/types';
 import { Avatar } from '../ui/kit';
 import { Rise } from '../ui/rise';
-import { Fan } from './intro';
+import { COVERS } from '../data/sample';
+import { Folder } from '../ui/glass';
 import { WHAT } from './invite';
+
+/** As três imagens que saem da pasta na tela de entrada. Ela é pública: nada de rosto de adolescente aqui. */
+const Fan = () => <Folder pages={[COVERS[0], COVERS[2], COVERS[1]]} tone="#ff6d29" mode="fan" />;
 
 /** Primeira tela, igual no exemplo e no site da equipe. */
 export const Hello = ({ children }: { children: ReactNode }) => <main className="hello"><div className="stagef"><Fan /></div><Rise text={BRAND.name} max={19} glow />{children}</main>;

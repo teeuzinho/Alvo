@@ -6,7 +6,6 @@ import { actions, useData } from '../data/store';
 import { ROLE_LABEL } from '../domain/workflow';
 import { Avatar, Danger, Icon, toast } from '../ui/kit';
 import { Rise } from '../ui/rise';
-import { playIntro } from './intro';
 import { InviteSheet, MemberSheet } from './invite';
 
 export function Profile({ onSwitch }: { onSwitch: (id: string) => void }) {
@@ -20,7 +19,6 @@ export function Profile({ onSwitch }: { onSwitch: (id: string) => void }) {
       {CLOUD && people.map(p => { const row = <><Avatar person={p} /><div><b>{p.name}{p.id === me.id ? ' (você)' : ''}</b><small>{ROLE_LABEL[p.role]}{p.admin ? ', administra' : ''}</small></div></>; return me.admin ? <button type="button" className="who" style={{ width: '100%', textAlign: 'left' }} key={p.id} onClick={() => setMember(p.id)}>{row}<Icon name="next" size={18} /></button> : <div className="who" key={p.id}>{row}</div>; })}
       {me.admin && <>{invites.map(p => <button type="button" className="who" style={{ width: '100%', textAlign: 'left' }} key={p.id} onClick={() => setInvite(p.id)}><Avatar person={p} /><div><b>{p.name}</b><small>{ROLE_LABEL[p.role]}</small></div><span className="st">{p.expired ? 'Venceu' : 'Aguardando'}</span></button>)}
         <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => setInvite('')}>Convidar pessoa</button></>}
-      {!matchMedia('(prefers-reduced-motion:reduce)').matches && <button type="button" className="btn" style={{ marginTop: 10 }} onClick={playIntro}>Rever a abertura</button>}
       {CLOUD ? <button type="button" className="btn" style={{ marginTop: 26 }} onClick={() => void door.current?.signOut()}>Sair da conta</button> : <>
       <div className="sec"><h2>Ver como outra pessoa</h2></div><p className="lb">Só nesta versão de teste, para conferir o que cada um enxerga.</p>
       {people.map(p => <button type="button" className="who" style={{ width: '100%', textAlign: 'left' }} key={p.id} onClick={() => onSwitch(p.id)} aria-current={p.id === me.id || undefined}><Avatar person={p} /><div><b>{p.name}</b><small>{ROLE_LABEL[p.role]}</small></div>{p.id === me.id && <span className="st pronto">Agora</span>}</button>)}

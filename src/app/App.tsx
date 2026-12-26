@@ -9,7 +9,6 @@ import { DemandForm, DemandSheet } from '../features/demands';
 import { EventForm, EventPage } from '../features/event';
 import { Gate } from '../features/gate';
 import { Home } from '../features/home';
-import { Intro } from '../features/intro';
 import { InviteSheet } from '../features/invite';
 import { Onboarding } from '../features/onboarding';
 import { Profile } from '../features/profile';
@@ -49,7 +48,6 @@ export function App() {
         </SessionContext>
       )}
       <Toaster />
-      <Intro />
     </>
   );
 }
