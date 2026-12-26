@@ -30,7 +30,7 @@ export function Gate() {
   if (account.kind === 'carregando') return <main className="hello wait" aria-busy="true"><Rise text={BRAND.name} max={19} glow /><p role="status">Abrindo…</p></main>;
   if (account.kind === 'erro') return <main className="hello wait"><h1>Quase lá</h1><p role="alert">{account.text}</p><button type="button" className="btn solid" onClick={() => location.reload()}>Tentar de novo</button></main>;
   if (account.kind === 'fora') return (
-    <Hello>{guest ? <p><b style={{ color: 'var(--ink)' }}>Oi, {guest}!</b> Seu lugar na equipe do {BRAND.team} está pronto. Entre com a sua conta do Google.</p> : <p>Os eventos do {BRAND.team}, do primeiro pedido ao último post.</p>}{note}
+    <Hello>{guest ? <p><b style={{ color: 'var(--ink)' }}>Oi, {guest}!</b> Seu lugar na equipe do {BRAND.team} está pronto. Entre com a sua conta do Google.</p> : <p>Os eventos do {BRAND.team}, do primeiro pedido ao último post. A entrada é só para quem tem convite.</p>}{note}
       <button type="button" className="btn solid" disabled={busy} onClick={() => run(door.current?.signIn)}>{busy ? 'Entrando…' : 'Entrar com o Google'}</button></Hello>
   );
   if (account.kind === 'semlugar' && key && (key.owner || guest)) return (

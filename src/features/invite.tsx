@@ -10,7 +10,7 @@ import { Danger, Sheet, toast } from '../ui/kit';
 
 export const WHAT: Record<Role, string> = { produz: 'Produz as artes e cria os eventos', pede: 'Cria as demandas', aprova: 'Aprova antes de postar', acompanha: 'Acompanha a programação' };
 /** Fora do site publicado (visualização de teste), o link aponta para o exemplo no site. */
-const link = (p: Person) => (CLOUD ? codeLink(p.id, location.href) : inviteLink(p, /(^localhost|\.github\.io)$/.test(location.hostname) ? location.href : `${BRAND.url}?demo`));
+const link = (p: Person) => (CLOUD ? codeLink(p.id, location.href) : inviteLink(p, /(^localhost|\.github\.io)$/.test(location.hostname) ? location.href : BRAND.url));
 
 export function InviteSheet({ person, onClose }: { person?: Person; onClose: () => void }) {
   const [made, setMade] = useState(person), [name, setName] = useState(''), [role, setRole] = useState<Role>('pede');

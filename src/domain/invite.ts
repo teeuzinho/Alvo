@@ -2,7 +2,7 @@ import type { Person, Role } from './types';
 
 /**
  * Convite por link. No site da equipe o link leva só um código de uso único; nome e função ficam no banco,
- * e as regras conferem tudo. No exemplo (?demo) não há banco: nome e função viajam dentro do próprio link.
+ * e as regras conferem tudo. No exemplo (localhost) não há banco: nome e função viajam dentro do próprio link.
  */
 const ROLES: Role[] = ['produz', 'pede', 'aprova', 'acompanha'];
 const KEY = 'convite=';
