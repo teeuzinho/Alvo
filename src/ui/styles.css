@@ -29,7 +29,7 @@ svg{display:block;flex:none}img{display:block}
 .ava{display:grid;place-items:center;border-radius:50%;font-weight:600;flex:none;width:44px;height:44px;font-size:17px;color:#1a0f0a;letter-spacing:0;box-shadow:0 0 0 1.5px #ffffff4d}
 .ava.s{width:30px;height:30px;font-size:13px}.avas{display:flex;justify-content:center}.avas .ava+.ava{margin-left:-7px}
 .btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;border-radius:27px;padding:8px 20px;font-weight:500;background:var(--fill);box-shadow:inset 0 0 0 .8px var(--line);text-align:center}
-.btn.solid{background:#fff;color:var(--on);box-shadow:none}.btn.bad{color:var(--bad)}.btn:disabled{opacity:.42}
+a.btn{color:#fff}.btn.solid{background:#fff;color:var(--on);box-shadow:none}.btn.bad{color:var(--bad)}.btn:disabled{opacity:.42}
 .stack>*+*{margin-top:10px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two>*{min-width:0}
 .glass{background:#ffffff17;border-radius:var(--r-m);box-shadow:inset 0 0 0 .8px var(--line),inset 0 1px 0 #ffffff26}
 

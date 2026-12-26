@@ -72,7 +72,7 @@ function DemandDetail({ d, onClose }: { d: Demand; onClose: () => void }) {
         ? <><p className="lb">Situação</p><div className="chips">{steps.map(s => <button type="button" key={s} aria-pressed={s === d.status} disabled={s !== d.status && !may(s)} style={s !== d.status && !may(s) ? { opacity: .4 } : undefined} onClick={() => s !== d.status && set(s)}>{STATUS_LABEL[s]}</button>)}</div></>
         : <p className="lb">{STATUS_LABEL[d.status]}</p>}
       <div className="glass" style={{ padding: '4px 18px', marginBottom: 14 }}>
-        {([['Evento', event.name], ['Vai ao ar', `${relativeDay(d.date, today)} às ${hour(d.time)}`], ['Arte pronta até', relativeDay(dueDate(d, event), today)], ['Tipo', KIND_LABEL[d.kind]], ['Quem faz', name(d.ownerId)], ['Quem pediu', name(d.askedBy)]] as const).map(([k, v], i) => <div className="who" key={k} style={i ? undefined : { borderTop: 0 }}><small>{k}</small><div style={{ textAlign: 'right' }}>{v}</div></div>)}
+        {([['Evento', event.name], [isSolo(d) ? 'Para quando' : 'Vai ao ar', `${relativeDay(d.date, today)} às ${hour(d.time)}`], ...(isSolo(d) ? [] : [['Arte pronta até', relativeDay(dueDate(d, event), today)] as const]), ['Tipo', KIND_LABEL[d.kind]], ['Quem faz', name(d.ownerId)], ['Quem pediu', name(d.askedBy)]] as const).map(([k, v], i) => <div className="who" key={k} style={i ? undefined : { borderTop: 0 }}><small>{k}</small><div style={{ textAlign: 'right' }}>{v}</div></div>)}
       </div>
       {d.material && <a className="btn" style={{ textDecoration: 'none', marginBottom: 16 }} href={d.material} target="_blank" rel="noopener noreferrer"><Icon name="folder" size={20} />Abrir o material no Drive</a>}
       {extras && <ArtsPanel d={d} edit={work} />}
