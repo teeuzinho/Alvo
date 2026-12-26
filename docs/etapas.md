@@ -5,7 +5,7 @@
 3. **Arquivos do Drive** (código pronto; falta publicar a ponte e colar o endereço): uma pasta por evento, envio pelo app e referências em vídeo ou foto.
 4. **Estúdio** (feita; precisa das regras novas no Firebase): prévia do post, aprovação arrastando, observações, pacote de comunicação e planilhas com exportação.
 5. **Time** (feita; precisa das regras novas): cadastro com aprovação, escala por evento, presença e demanda avulsa.
-6. **Avisos no celular**: só para quem produz e quem pede demandas.
+6. **Avisos** (feita; precisa do segredo `FIREBASE_KEY` no GitHub): lembrete um dia antes e no dia, e agenda do celular.
 
 ## Convite
 - Quem administra escolhe nome e função; o servidor guarda isso em um código aleatório de uso único, com validade.
@@ -28,3 +28,11 @@ No banco, a arte e as referências ficam no campo `link`, separadas por espaço 
 - Presença (`answers`): cada um responde por si. A resposta vale para aquele dia; se a data do evento mudar, precisa responder de novo.
 - Demanda avulsa tem `eventId` vazio e só pode ser arte ou vídeo. Quem aprova fica em `approver`.
 - Material é link do Drive. Não há anexo dentro do app, por decisão da equipe.
+
+## Avisos
+- Quem envia é `scripts/avisos.mjs`, no GitHub Actions, a cada meia hora das 7h às 21h30. Não há servidor. O GitHub pode atrasar horas, por isso cada aviso tem uma janela larga e a agenda do celular é o reforço.
+- Quem decide é `scripts/lembretes.ts`: um dia antes (a partir das 10h), no dia (a partir das 8h ou antes, conforme a chegada) e as demandas do dia para quem produz. Quem respondeu "não posso" não recebe.
+- Um segredo só, `FIREBASE_KEY` (chave de conta de serviço). A chave dos avisos nasce dele, e o publicar coloca no site apenas a parte pública. O registro das execuções é público: nunca imprimir nomes nem eventos.
+- Cada aparelho fica em `devices`, legível só pela própria pessoa. A coleção `sent` evita aviso repetido e é fechada para o app.
+- Dependência nova: `web-push`, só no envio. Ela cifra a mensagem no padrão dos navegadores; escrever isso à mão seria risco sem ganho.
+- No iPhone, aviso só chega com o app na Tela de Início. Com ele instalado, arquivo não baixa, então a agenda abre pelo Safari em `#agenda=`.

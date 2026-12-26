@@ -13,6 +13,7 @@ import { InviteSheet } from '../features/invite';
 import { Onboarding } from '../features/onboarding';
 import { Profile } from '../features/profile';
 import { Review } from '../features/review';
+import { refresh } from '../data/push';
 import { CrewApp } from '../features/crew';
 import { Scale } from '../features/scale';
 import { Tables } from '../features/tables';
@@ -29,6 +30,7 @@ export function App() {
   const [meId, setMeId] = useState(CLOUD ? null : readMe), [tab, setTab] = useState<Tab>('cartaz'), [open, setOpen] = useState<string | null>(null), [panel, setPanel] = useState<Panel>(null), [sheets, setSheets] = useState(0), [look, setLook] = useState<'mes' | 'lista'>('mes');
   const [invite, setInvite] = useState(() => (CLOUD ? null : readInvite(location.hash))), account = useAccount();
   useEffect(() => { if (CLOUD) import('../data/cloud').then(m => m.startCloud(toast), () => setAccount({ kind: 'erro', text: 'Sem internet para abrir pela primeira vez.' })); }, []);
+  useEffect(() => { if (account.kind === 'dentro') void refresh(); }, [account.kind]);
   useEffect(() => { if (CLOUD) { if (account.kind === 'dentro' && /^#(convite|dono|equipe)=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); return; } const f = () => { const i = readInvite(location.hash); if (i) setInvite(i); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, [account.kind]);
   const myId = CLOUD ? (account.kind === 'dentro' ? account.uid : null) : meId, me = people.find(p => p.id === myId), current = events.find(e => e.id === open);
   const go = (f: () => void) => transition(() => { f(); scrollTo(0, 0); });

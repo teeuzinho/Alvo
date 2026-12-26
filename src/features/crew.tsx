@@ -4,10 +4,13 @@ import { door, useJoinOn } from '../data/account';
 import { CLOUD } from '../data/mode';
 import { actions, useData } from '../data/store';
 import { countdown, daysUntil, dayNumber, hour, longDate, parse, weekday } from '../domain/dates';
+import { tell } from '../data/push';
+import { entryOf } from '../domain/calendar';
 import { answerOf, coming, crewOf, duties, jobsOf, months, type Duty } from '../domain/scale';
 import type { EventItem } from '../domain/types';
 import { Avatar, Icon, Sheet, toast, transition } from '../ui/kit';
 import { Rise } from '../ui/rise';
+import { CalendarSheet, Notify } from './notify';
 
 /** Um compromisso da pessoa: evento, função, o que fazer e quem está junto. */
 export function DutyCard({ d }: { d: Duty }) {
@@ -20,10 +23,10 @@ export function DutyCard({ d }: { d: Duty }) {
 }
 /** Confirmo ou não posso. Dá para mudar de ideia; a organização vê na hora. */
 function Presence({ d }: { d: Duty }) {
-  const { me } = useSession(), { answers } = useData(), said = answerOf(d.event, me.id, answers), [step, setStep] = useState<'' | 'mudar' | 'motivo'>(''), [why, setWhy] = useState('');
-  const say = (ok: boolean, text = '') => { actions.answer({ id: `${d.event.id}_${me.id}`, eventId: d.event.id, uid: me.id, ok, why: text.trim(), date: d.event.date }); setStep(''); setWhy(''); toast(ok ? 'Presença confirmada' : 'Avisamos a organização'); };
+  const { me } = useSession(), { answers } = useData(), said = answerOf(d.event, me.id, answers), [step, setStep] = useState<'' | 'mudar' | 'motivo'>(''), [why, setWhy] = useState(''), [cal, setCal] = useState<'' | 'novo' | 'ver'>(''), entry = entryOf(d);
+  const say = (ok: boolean, text = '') => { actions.answer({ id: `${d.event.id}_${me.id}`, eventId: d.event.id, uid: me.id, ok, why: text.trim(), date: d.event.date }); setStep(''); setWhy(''); if (ok) { setCal('novo'); void tell('Presença confirmada', `Coloque na agenda: ${d.event.name}, ${longDate(d.event.date).toLowerCase()}, ${hour(entry.time)}.`).catch(() => {}); } else toast('Avisamos a organização'); };
   if (step === 'motivo') return <form onSubmit={e => { e.preventDefault(); say(false, why); }}><label className="f">Quer dizer o motivo?<input autoFocus value={why} maxLength={200} placeholder="Opcional" onChange={e => setWhy(e.target.value)} autoComplete="off" /></label><div className="two"><button type="button" className="btn" onClick={() => setStep('')}>Voltar</button><button className="btn solid">Não posso</button></div></form>;
-  if (said && !step) return <div className={said.ok ? 'pres ok' : 'pres no'}><span>{said.ok ? 'Você confirmou' : 'Você avisou que não pode'}</span><button type="button" onClick={() => setStep('mudar')}>Mudar</button></div>;
+  if (said && !step) return <div><div className={said.ok ? 'pres ok' : 'pres no'}><span>{said.ok ? 'Você confirmou' : 'Você avisou que não pode'}</span><button type="button" onClick={() => setStep('mudar')}>Mudar</button></div>{said.ok && <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => setCal('ver')}><Icon name="agenda" size={20} />Colocar na agenda</button>}{cal && <CalendarSheet e={entry} fresh={cal === 'novo'} onClose={() => setCal('')} />}</div>;
   return <div className="two"><button type="button" className="btn" onClick={() => setStep('motivo')}>Não posso</button><button type="button" className="btn solid" onClick={() => say(true)}>Confirmo</button></div>;
 }
 function ScaleSheet({ event, onClose }: { event: EventItem; onClose: () => void }) {
@@ -38,7 +41,7 @@ export function CrewApp({ onSwitch }: { onSwitch: (id: string) => void }) {
   const next = coming(duties(me.id, crew, shifts, events), today);
   return (
     <>
-      {tab === 'minha' && <main className="page"><Rise before="Sua escala," text={me.name} max={24} glow /><div className="date"><span>{longDate(today)}</span></div>{next.map(d => <DutyCard key={d.event.id} d={d} />)}{!next.length && <p className="none">Você não está escalado por enquanto. Quando sair uma escala com o seu nome, ela aparece aqui.</p>}</main>}
+      {tab === 'minha' && <main className="page"><Rise before="Sua escala," text={me.name} max={24} glow /><div className="date"><span>{longDate(today)}</span></div>{next.map(d => <DutyCard key={d.event.id} d={d} />)}{!next.length && <p className="none">Você não está escalado por enquanto. Quando sair uma escala com o seu nome, ela aparece aqui.</p>}<Notify quiet team /></main>}
       {tab === 'ano' && <Year />}
       {tab === 'voce' && <Me />}
       <nav className="tabs three" aria-label="Seções"><i className="ind" style={{ transform: `translateX(${TABS.findIndex(t => t[0] === tab) * 100}%)` }} />{TABS.map(([id, icon, text]) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => transition(() => { setTab(id); scrollTo(0, 0); })}><Icon name={icon} />{text}</button>)}</nav>
@@ -56,5 +59,5 @@ function Year() {
 
 function Me() {
   const { me } = useSession(), { crew } = useData(), [name, setName] = useState(me.name), mine = crewOf(me.id, crew)[0];
-  return <main className="page"><Rise text="Você" /><form onSubmit={e => { e.preventDefault(); if (name.trim()) { actions.savePerson({ ...me, name: name.trim() }); toast('Nome salvo'); } }}><label className="f">Seu nome<input value={name} maxLength={30} onChange={e => setName(e.target.value)} autoComplete="off" /></label>{name.trim() !== me.name && <button className="btn solid" disabled={!name.trim()}>Salvar nome</button>}</form>{mine && <div className="glass soon"><h2>No time como {mine.name}</h2><p>{mine.tasks.length ? mine.tasks.join(' e ') : 'A organização ainda vai marcar a sua função.'}</p></div>}{CLOUD && <button type="button" className="btn" style={{ marginTop: 26 }} onClick={() => void door.current?.signOut()}>Sair da conta</button>}</main>;
+  return <main className="page"><Rise text="Você" /><form onSubmit={e => { e.preventDefault(); if (name.trim()) { actions.savePerson({ ...me, name: name.trim() }); toast('Nome salvo'); } }}><label className="f">Seu nome<input value={name} maxLength={30} onChange={e => setName(e.target.value)} autoComplete="off" /></label>{name.trim() !== me.name && <button className="btn solid" disabled={!name.trim()}>Salvar nome</button>}</form>{mine && <div className="glass soon"><h2>No time como {mine.name}</h2><p>{mine.tasks.length ? mine.tasks.join(' e ') : 'A organização ainda vai marcar a sua função.'}</p></div>}<Notify team />{CLOUD && <button type="button" className="btn" style={{ marginTop: 26 }} onClick={() => void door.current?.signOut()}>Sair da conta</button>}</main>;
 }

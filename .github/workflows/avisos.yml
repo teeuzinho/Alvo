@@ -1,0 +1,29 @@
+name: Avisos
+on:
+  schedule:
+    # Das 7h às 21h30 em São Paulo, a cada meia hora. O GitHub pode atrasar; cada aviso tem horas de folga.
+    - cron: '7,37 10-23 * * *'
+    - cron: '7,37 0 * * *'
+  workflow_dispatch:
+    inputs:
+      teste: { description: Mandar um aviso de teste para quem administra, type: boolean, default: false }
+permissions: { contents: read, actions: write }
+concurrency: { group: avisos }
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: node scripts/avisos.mjs
+        env:
+          FIREBASE_KEY: '${{ secrets.FIREBASE_KEY }}'
+          TESTE: '${{ inputs.teste }}'
+      # O GitHub desliga agendas de repositório parado há 60 dias; isto renova o prazo.
+      - run: gh workflow enable avisos.yml
+        if: always()
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }

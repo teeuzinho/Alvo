@@ -15,6 +15,8 @@ export interface Door {
   signOut(): Promise<void>;
   /** Credencial curta da pessoa, para a ponte do Drive conferir quem é. */
   token(): Promise<string | undefined>;
+  /** Aparelhos da própria pessoa que recebem avisos. */
+  devices(edit: (list: string[]) => string[]): Promise<void>;
   look(code: string): Promise<Pass>;
   /** Pede para entrar no time. Quem administra aprova. */
   ask(name: string): Promise<void>;

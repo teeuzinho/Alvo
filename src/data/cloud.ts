@@ -5,6 +5,7 @@ import { notifies } from '../domain/invite';
 import { unpackLinks } from '../domain/refs';
 import type { Answer, AppData, CrewPerson, Demand, EventItem, JoinRequest, Note, Person, Role, Row, Shift, Table } from '../domain/types';
 import { door, setAccount, setCrewOn, setExtras, setJoinOn } from './account';
+import { turnOff } from './push';
 import { media, type Art } from './media';
 import { diff } from './diff';
 import { firebaseConfig } from './firebase';
@@ -111,7 +112,7 @@ export function startCloud(onFail: (text: string) => void) {
       const google = new GoogleAuthProvider(); google.setCustomParameters({ prompt: 'select_account' });
       await signInWithPopup(auth, google);
     },
-    async signOut() { stopMe?.(); leave(); await signOut(auth); if (EMULATOR === null) { await terminate(db); await clearIndexedDbPersistence(db).catch(() => {}); } location.replace(location.pathname + location.search); },
+    async signOut() { await Promise.race([turnOff().catch(() => {}), new Promise(ok => setTimeout(ok, 3000))]); stopMe?.(); leave(); await signOut(auth); if (EMULATOR === null) { await terminate(db); await clearIndexedDbPersistence(db).catch(() => {}); } location.replace(location.pathname + location.search); },
     async token() { return auth.currentUser?.getIdToken(); },
     async look(code) {
       const s = await getDocFromServer(doc(db, 'invites', code));
@@ -119,6 +120,7 @@ export function startCloud(onFail: (text: string) => void) {
       const v = s.data() as { name: string; usedBy: string | null; expires: Timestamp };
       return v.usedBy ? 'usado' : v.expires.toMillis() < Date.now() ? 'venceu' : { name: v.name };
     },
+    async devices(edit) { const ref = doc(db, 'devices', auth.currentUser!.uid), was = ((await getDocFromServer(ref)).data()?.tokens ?? []) as string[], now = edit(was); if (now === was) return; const b = writeBatch(db); b.set(ref, { tokens: now, at: serverTimestamp() }); await b.commit(); },
     async ask(name) { const u = auth.currentUser!; const batch = writeBatch(db); batch.set(doc(db, 'requests', u.uid), { name, email: u.email ?? '', at: serverTimestamp() }); await batch.commit(); },
     async join(name, code, kind) {
       const uid = auth.currentUser!.uid, batch = writeBatch(db), me = doc(db, 'members', uid);

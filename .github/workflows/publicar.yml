@@ -16,6 +16,9 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      - run: node scripts/chave.mjs
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env: { FIREBASE_KEY: '${{ secrets.FIREBASE_KEY }}' }
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:visual
